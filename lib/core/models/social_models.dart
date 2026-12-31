@@ -503,7 +503,7 @@ class DynamicPost {
           }
         }
       }
-      if (articleCover == null && pics.isNotEmpty) articleCover = pics.first;
+      if (pics.isNotEmpty) articleCover ??= pics.first;
     }
 
     if (major['article'] is Map<String, dynamic>) {
@@ -521,7 +521,7 @@ class DynamicPost {
           if (url != null) pics.add(url);
         }
       }
-      if (articleCover == null && pics.isNotEmpty) articleCover = pics.first;
+      if (pics.isNotEmpty) articleCover ??= pics.first;
     }
 
     DynamicPost? orig;

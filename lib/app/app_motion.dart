@@ -22,12 +22,12 @@ class TerebiPageTransitions {
   TerebiPageTransitions._();
 
   /// Uses Android's native predictive-back system transition (falling back to
-  /// FadeForwardsPageTransitionsBuilder on non-gesture pops) and Cupertino on iOS.
+  /// FadeForwardsPageTransitionsBuilder on non-gesture pops and other targets).
   static const PageTransitionsTheme theme = PageTransitionsTheme(
     builders: <TargetPlatform, PageTransitionsBuilder>{
       TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
       TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
       TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
       TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),

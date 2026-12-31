@@ -338,7 +338,7 @@ class _SearchScreenState extends State<SearchScreen> {
         final bvid = target.bvid;
         if (bvid == null || bvid.isEmpty) return false;
         nav.push(
-          GlassPageRoute<void>(
+          MaterialPageRoute<void>(
             builder: (_) => PlayerScreen(
               card: VideoCard(bvid: bvid, title: bvid),
               startPage: target.page,
@@ -349,7 +349,7 @@ class _SearchScreenState extends State<SearchScreen> {
       case BiliLinkKind.bangumiEpisode:
         if (target.id == null || target.id! <= 0) return false;
         nav.push(
-          GlassPageRoute<void>(
+          MaterialPageRoute<void>(
             builder: (_) => BangumiDetailScreen(epId: target.id),
           ),
         );
@@ -357,7 +357,7 @@ class _SearchScreenState extends State<SearchScreen> {
       case BiliLinkKind.bangumiSeason:
         if (target.id == null || target.id! <= 0) return false;
         nav.push(
-          GlassPageRoute<void>(
+          MaterialPageRoute<void>(
             builder: (_) => BangumiDetailScreen(seasonId: target.id),
           ),
         );
@@ -365,7 +365,7 @@ class _SearchScreenState extends State<SearchScreen> {
       case BiliLinkKind.liveRoom:
         if (target.id == null || target.id! <= 0) return false;
         nav.push(
-          GlassPageRoute<void>(
+          MaterialPageRoute<void>(
             builder: (_) => LivePlayerScreen(roomId: target.id!),
           ),
         );
@@ -373,7 +373,7 @@ class _SearchScreenState extends State<SearchScreen> {
       case BiliLinkKind.user:
         if (target.id == null || target.id! <= 0) return false;
         nav.push(
-          GlassPageRoute<void>(
+          MaterialPageRoute<void>(
             builder: (_) => UserSpaceScreen(mid: target.id!),
           ),
         );
@@ -916,7 +916,7 @@ class _SearchScreenState extends State<SearchScreen> {
             return RowVideoCard(
               card: card,
               onTap: () => Navigator.of(context).push(
-                GlassPageRoute<void>(
+                MaterialPageRoute<void>(
                   builder: (_) => PlayerScreen(card: card),
                 ),
               ),
@@ -949,7 +949,7 @@ class _SearchScreenState extends State<SearchScreen> {
             return _UserSearchRow(
               user: user,
               onTap: () => Navigator.of(context).push(
-                GlassPageRoute<void>(
+                MaterialPageRoute<void>(
                   builder: (_) => UserSpaceScreen(mid: user.mid),
                 ),
               ),
@@ -984,7 +984,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     return _BangumiPosterCard(
                       item: item,
                       onTap: () => Navigator.of(context).push(
-                        GlassPageRoute<void>(
+                        MaterialPageRoute<void>(
                           builder: (_) =>
                               BangumiDetailScreen(seasonId: item.seasonId),
                         ),
@@ -1030,7 +1030,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     return _LiveSearchCard(
                       room: room,
                       onTap: () => Navigator.of(context).push(
-                        GlassPageRoute<void>(
+                        MaterialPageRoute<void>(
                           builder: (_) => LivePlayerScreen(
                             roomId: room.roomId,
                             title: room.title,

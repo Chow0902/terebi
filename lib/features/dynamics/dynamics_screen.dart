@@ -203,7 +203,7 @@ class _DynamicsScreenState extends State<DynamicsScreen> {
   void _onPortalTap(DynamicPortalUP up) {
     if (up.isLive) {
       Navigator.of(context).push(
-        GlassPageRoute<void>(
+        MaterialPageRoute<void>(
           builder: (_) => LivePlayerScreen(
             roomId: up.liveRoomId!,
             title: up.uname,
@@ -409,7 +409,7 @@ class _DynamicsScreenState extends State<DynamicsScreen> {
                             onTap: () async {
                               final deleted =
                                   await Navigator.of(context).push<bool>(
-                                GlassPageRoute<bool>(
+                                MaterialPageRoute<bool>(
                                   builder: (_) =>
                                       DynamicDetailScreen(post: post),
                                 ),
@@ -723,7 +723,7 @@ class _DynamicPostCardState extends State<DynamicPostCard> {
   void _openUser(int mid) {
     if (mid <= 0) return;
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => UserSpaceScreen(mid: mid),
       ),
     );
@@ -731,7 +731,7 @@ class _DynamicPostCardState extends State<DynamicPostCard> {
 
   void _openArticle(DynamicPost post) {
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => ArticleReaderScreen(
           opusId: post.opusId,
           articleId: post.articleId,
@@ -938,7 +938,7 @@ class _DynamicPostCardState extends State<DynamicPostCard> {
         const SizedBox(height: 10),
         GestureDetector(
           onTap: () => Navigator.of(context).push(
-            GlassPageRoute<void>(
+            MaterialPageRoute<void>(
               builder: (_) => PlayerScreen(card: post.video!),
             ),
           ),
@@ -1109,7 +1109,7 @@ class _DynamicPostCardState extends State<DynamicPostCard> {
         const SizedBox(height: 10),
         GestureDetector(
           onTap: () => Navigator.of(context).push(
-            GlassPageRoute<void>(
+            MaterialPageRoute<void>(
               builder: (_) => DynamicDetailScreen(post: post.orig!),
             ),
           ),

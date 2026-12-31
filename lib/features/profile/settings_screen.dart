@@ -790,7 +790,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   isDark: isDark,
                 ),
                 onTap: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => const BlocklistScreen(),
                   ),
                 ),

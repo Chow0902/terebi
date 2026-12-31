@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../app/app_metrics.dart';
+import '../app/app_motion.dart';
 import '../core/models/video_models.dart';
 import '../core/utils/formatters.dart';
 import 'bili_image.dart';
@@ -162,8 +163,8 @@ class GridVideoCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final metaColor = isDark ? Colors.white60 : Colors.black54;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TerebiPressable(
+      scale: 0.97,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,8 +244,8 @@ class RowVideoCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final metaColor = isDark ? Colors.white60 : Colors.black54;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TerebiPressable(
+      scale: 0.98,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../app/app_metrics.dart';
+import '../../app/app_motion.dart';
 import '../../components/bili_image.dart';
 import '../../components/feedback.dart';
 import '../../components/login_sheet.dart';
@@ -275,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openPlayer(VideoCard card) {
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(card: card),
       ),
     );
@@ -285,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = AuthStore.shared.profile;
     if (profile != null) {
       Navigator.of(context).push(
-        GlassPageRoute<void>(
+        MaterialPageRoute<void>(
           builder: (_) => UserSpaceScreen(mid: profile.mid),
         ),
       );
@@ -792,7 +793,15 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _buildFeedContent(),
+          AnimatedSwitcher(
+            duration: TerebiMotion.normal,
+            switchInCurve: TerebiMotion.smoothOut,
+            switchOutCurve: TerebiMotion.smoothIn,
+            child: KeyedSubtree(
+              key: ValueKey<_HomeFeed>(_feed),
+              child: _buildFeedContent(),
+            ),
+          ),
           _buildUndoBanner(context),
         ],
       ),

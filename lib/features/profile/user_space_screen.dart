@@ -602,7 +602,7 @@ class _UserSpaceScreenState extends State<UserSpaceScreen> {
                 const SizedBox(height: 14),
                 GestureDetector(
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => LivePlayerScreen(
                         roomId: info.liveRoomId!,
                         title: info.liveTitle ?? info.name,
@@ -713,7 +713,7 @@ class _UserSpaceScreenState extends State<UserSpaceScreen> {
             return RowVideoCard(
               card: card,
               onTap: () => Navigator.of(context).push(
-                GlassPageRoute<void>(
+                MaterialPageRoute<void>(
                   builder: (_) => PlayerScreen(card: card),
                 ),
               ),
@@ -897,7 +897,7 @@ class _SpaceDynamicCard extends StatelessWidget {
               const SizedBox(height: 10),
               GestureDetector(
                 onTap: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => PlayerScreen(card: post.video!),
                   ),
                 ),
@@ -979,7 +979,7 @@ class _SpaceDynamicCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       GestureDetector(
                         onTap: () => Navigator.of(context).push(
-                          GlassPageRoute<void>(
+                          MaterialPageRoute<void>(
                             builder: (_) =>
                                 PlayerScreen(card: post.orig!.video!),
                           ),

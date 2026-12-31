@@ -195,7 +195,7 @@ class _LiveListViewState extends State<LiveListView> {
 
   void _openRoom(LiveRoomCard room) {
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => LivePlayerScreen(
           roomId: room.roomId,
           title: room.title,

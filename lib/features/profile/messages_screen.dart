@@ -405,7 +405,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         color: isDark ? Colors.white38 : Colors.black38,
                       ),
                 onTap: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => _PrivateChatScreen(session: s),
                   ),
                 ),
@@ -531,7 +531,7 @@ class _PrivateChatScreenState extends State<_PrivateChatScreen> {
           GlassIconButton(
             icon: const Icon(CupertinoIcons.person),
             onPressed: () => Navigator.of(context).push(
-              GlassPageRoute<void>(
+              MaterialPageRoute<void>(
                 builder: (_) => UserSpaceScreen(mid: widget.session.talkerId),
               ),
             ),

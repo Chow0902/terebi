@@ -492,7 +492,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         color: isDark ? Colors.white38 : Colors.black38,
                       ),
                 onTap: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => _FavoriteFolderDetailScreen(
                       folder: f,
                       isOwned: isOwned,
@@ -597,7 +597,7 @@ class _FavoriteFolderDetailScreenState
       startIndex: safeIdx,
     );
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(card: _videos[safeIdx]),
       ),
     );
@@ -866,7 +866,7 @@ class _MyBangumiScreenState extends State<MyBangumiScreen> {
                                     return GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () => Navigator.of(context).push(
-                                        GlassPageRoute<void>(
+                                        MaterialPageRoute<void>(
                                           builder: (_) => BangumiDetailScreen(
                                             seasonId: item.seasonId,
                                           ),

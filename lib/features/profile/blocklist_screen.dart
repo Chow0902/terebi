@@ -392,7 +392,7 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                   ),
                 ),
                 onTap: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => UserSpaceScreen(mid: u.mid),
                   ),
                 ),
@@ -450,7 +450,7 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                 ),
               ),
               onTap: () => Navigator.of(context).push(
-                GlassPageRoute<void>(
+                MaterialPageRoute<void>(
                   builder: (_) => UserSpaceScreen(mid: a.mid),
                 ),
               ),

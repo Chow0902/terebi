@@ -257,7 +257,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
                                                 : Colors.black38,
                                           ),
                                           onTap: () => Navigator.of(context).push(
-                                            GlassPageRoute<void>(
+                                            MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   UserSpaceScreen(mid: u.mid),
                                             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'app_motion.dart';
 
 enum AppThemePreset {
   biliPink('biliPink', '哔哩粉', Color(0xFFD6336C), Color(0xFFFF87AD)),
@@ -106,6 +107,7 @@ class ThemeStore extends ChangeNotifier {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      pageTransitionsTheme: TerebiPageTransitions.theme,
       scaffoldBackgroundColor: scaffoldBg,
       colorScheme: ColorScheme(
         brightness: brightness,

@@ -639,7 +639,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
     final uid = _detail?.uid ?? 0;
     if (uid <= 0) return;
     Navigator.of(context).push(
-      GlassPageRoute<void>(builder: (_) => UserSpaceScreen(mid: uid)),
+      MaterialPageRoute<void>(builder: (_) => UserSpaceScreen(mid: uid)),
     );
   }
 
@@ -886,10 +886,17 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                   const SizedBox(width: 6),
                   GestureDetector(
                     onTap: _openQualityAndLineSheet,
-                    child: GlassContainer(
-                      shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.42),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          width: 0.5,
+                        ),
+                      ),
                       child: Text(
                         _currentQualityLabel(),
                         style: const TextStyle(
@@ -947,11 +954,17 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                         _errorRotations = 0;
                         _openLine(next);
                       },
-                      child: GlassContainer(
-                        shape:
-                            const LiquidRoundedSuperellipse(borderRadius: 16),
+                      child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.42),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            width: 0.5,
+                          ),
+                        ),
                         child: Text(
                           '切线 ${_currentLineIndex + 1}/${_candidateUrls.length}',
                           style: const TextStyle(
@@ -978,9 +991,16 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: GlassContainer(
-        shape: const LiquidRoundedSuperellipse(borderRadius: 18),
+      child: Container(
         padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.42),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.16),
+            width: 0.5,
+          ),
+        ),
         child: Icon(icon, size: 17, color: Colors.white),
       ),
     );

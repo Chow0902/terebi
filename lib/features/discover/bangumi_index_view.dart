@@ -206,7 +206,7 @@ class _BangumiIndexViewState extends State<BangumiIndexView> {
 
   void _openDetail({int? seasonId, int? epId}) {
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => BangumiDetailScreen(seasonId: seasonId, epId: epId),
       ),
     );

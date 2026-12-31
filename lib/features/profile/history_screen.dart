@@ -163,7 +163,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   void _openEntry(HistoryEntry entry) {
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(card: entry.toVideoCard()),
       ),
     );

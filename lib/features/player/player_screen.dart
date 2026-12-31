@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/app_metrics.dart';
+import '../../app/app_motion.dart';
 import '../../components/bili_image.dart';
 import '../../components/feedback.dart';
 import '../../components/login_sheet.dart';
@@ -192,7 +193,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _openVideo(VideoCard nextCard, {BangumiPlaybackContext? bangumiContext}) {
     if (nextCard.bvid.isEmpty) return;
     Navigator.of(context).pushReplacement(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           card: nextCard,
           bangumiContext: bangumiContext,
@@ -205,7 +206,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final mid = _controller.detail?.owner.mid ?? _controller.card.ownerMid ?? 0;
     if (mid <= 0) return;
     Navigator.of(context).push(
-      GlassPageRoute<void>(builder: (_) => UserSpaceScreen(mid: mid)),
+      MaterialPageRoute<void>(builder: (_) => UserSpaceScreen(mid: mid)),
     );
   }
 
@@ -911,11 +912,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final inPipWindow = size.height < 280;
 
     final rawNaturalHeight = size.width / _controller.videoAspectRatio;
-    final minStageHeight = topPad + size.width * 9 / 16;
-    final maxStageHeight = size.height * 0.54;
-    final stageHeight = rawNaturalHeight
-        .clamp(minStageHeight, math.max(minStageHeight, maxStageHeight))
-        .toDouble();
+    final minStageHeight = size.width * 9 / 16;
+    final maxStageHeight = math.max(minStageHeight, (size.height - topPad) * 0.50);
+    final stageHeight =
+        rawNaturalHeight.clamp(minStageHeight, maxStageHeight).toDouble();
 
     final overlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -947,6 +947,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 )
               : Column(
                   children: [
+                    // Solid black status bar header (camera cutout safe, like official Bilibili Android)
+                    Container(
+                      height: topPad,
+                      width: double.infinity,
+                      color: Colors.black,
+                    ),
                     SizedBox(
                       height: stageHeight,
                       width: double.infinity,
@@ -985,22 +991,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return LayoutBuilder(
       builder: (ctx, constraints) {
         final stageWidth = constraints.maxWidth;
-        final stageAspect =
-            constraints.maxHeight > 0 ? stageWidth / constraints.maxHeight : 16 / 9;
-        final videoRatio = c.videoAspectRatio;
-        final cropFactor = math.max(videoRatio / stageAspect, stageAspect / videoRatio);
-        // Seamlessly fill behind the status bar for standard 16:9 / 4:3 videos
-        // matching the iOS player while avoiding heavy cropping on extreme ratios.
-        final effectiveFit = (_isVideoFilled || (!isFullscreen && cropFactor <= 1.38))
-            ? BoxFit.cover
-            : BoxFit.contain;
+        final effectiveFit = _isVideoFilled ? BoxFit.cover : BoxFit.contain;
 
         return ColoredBox(
           color: Colors.black,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Video surface edge-to-edge behind status bar
+              // Video surface
               Video(
                 controller: c.videoController,
                 controls: NoVideoControls,
@@ -1008,16 +1006,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 fill: Colors.black,
               ),
 
-              // Danmaku layer
+              // Danmaku layer (offset in fullscreen so it doesn't collide with title bar)
               if (settings.danmakuEnabled && !inPip)
-                IgnorePointer(
-                  child: DanmakuCanvas(
-                    items: c.danmakuItems,
-                    positionSec: c.position.inMilliseconds / 1000.0,
-                    isPlaying: c.isPlaying,
-                    playbackRate: c.playbackRate,
-                    compact: !isFullscreen,
-                    hasSubtitle: hasSubtitle,
+                Positioned.fill(
+                  top: isFullscreen ? 46 : 0,
+                  child: IgnorePointer(
+                    child: DanmakuCanvas(
+                      items: c.danmakuItems,
+                      positionSec: c.position.inMilliseconds / 1000.0,
+                      isPlaying: c.isPlaying,
+                      playbackRate: c.playbackRate,
+                      compact: !isFullscreen,
+                      hasSubtitle: hasSubtitle,
+                    ),
                   ),
                 ),
 
@@ -1192,50 +1193,62 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       radius: 14, color: Colors.white),
                 ),
 
-              // Long-press 2× speed indicator
-              if (_isLongPressSpeed && !inPip)
-                Positioned(
-                  top: topPad + 12,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: GlassContainer(
-                        shape:
-                            const LiquidRoundedSuperellipse(borderRadius: 18),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(CupertinoIcons.forward_fill,
-                                color: Colors.white, size: 14),
-                            SizedBox(width: 6),
-                            Text(
-                              '2.0× 倍速播放中',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
+              // Long-press 2× speed indicator (clean dark pill, no milky glass)
+              Positioned(
+                top: isFullscreen ? math.max(topPad, 12) + 8 : 10,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: (_isLongPressSpeed && !inPip) ? 1.0 : 0.0,
+                    duration: TerebiMotion.fast,
+                    curve: TerebiMotion.smoothOut,
+                    child: AnimatedScale(
+                      scale: (_isLongPressSpeed && !inPip) ? 1.0 : 0.92,
+                      duration: TerebiMotion.fast,
+                      curve: TerebiMotion.smoothOut,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: _darkOverlayPillDecoration(),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(CupertinoIcons.forward_fill,
+                                  color: Colors.white, size: 14),
+                              SizedBox(width: 6),
+                              Text(
+                                '2.0× 倍速播放中',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
+              ),
 
               // Horizontal drag seek preview
-              if (_dragSeekTarget != null && !inPip)
-                Center(
-                  child: IgnorePointer(
-                    child: GlassContainer(
-                      shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+              Center(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: (_dragSeekTarget != null && !inPip) ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 120),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 10),
+                      decoration: _darkOverlayPillDecoration(radius: 14),
                       child: Text(
-                        '${Formatters.duration(_dragSeekTarget!.inSeconds)} / ${Formatters.duration(c.duration.inSeconds)}',
+                        _dragSeekTarget == null
+                            ? ''
+                            : '${Formatters.duration(_dragSeekTarget!.inSeconds)} / ${Formatters.duration(c.duration.inSeconds)}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -1246,15 +1259,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                   ),
                 ),
+              ),
 
               // Double-tap seek feedback
               if (_tapFeedbackText != null && _dragSeekTarget == null && !inPip)
                 Center(
                   child: IgnorePointer(
-                    child: GlassContainer(
-                      shape: const LiquidRoundedSuperellipse(borderRadius: 18),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 10),
+                      decoration: _darkOverlayPillDecoration(radius: 16),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1282,13 +1296,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 Positioned(
                   right: isFullscreen ? 24 : 12,
                   bottom: _showControls ? (isFullscreen ? 104 : 68) : 14,
-                  child: GestureDetector(
+                  child: TerebiPressable(
+                    scale: 0.94,
                     onTap: () => c.seek(Duration(
                         milliseconds: (activeSponsor.end * 1000).round())),
-                    child: GlassContainer(
-                      shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
+                      decoration: _darkOverlayPillDecoration(),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1309,135 +1324,191 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                 ),
 
-              // Overlay controls
-              if (_showControls && !inPip) ...[
-                // Top gradient vignette (subtle so status bar icons are crisp)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: isFullscreen ? 104 : topPad + 54,
-                  child: const IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x99000000), Colors.transparent],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Bottom gradient vignette
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: isFullscreen ? 124 : 78,
-                  child: const IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [Color(0xB8000000), Colors.transparent],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Top bar (1:1 iOS Screenshot 4: circular down chevron + merged PiP/more capsule)
-                Positioned(
-                  top: isFullscreen ? math.max(topPad, 12) : topPad + 6,
-                  left: isFullscreen ? 20 : 12,
-                  right: isFullscreen ? 20 : 12,
-                  child: Row(
-                    children: [
-                      _stageCircleGlassButton(
-                        icon: isFullscreen
-                            ? CupertinoIcons.chevron_back
-                            : CupertinoIcons.chevron_down,
-                        onTap: () {
-                          if (_isFullscreen) {
-                            _setFullscreen(false);
-                          } else {
-                            Navigator.of(context).maybePop();
-                          }
-                        },
-                      ),
-                      if (isFullscreen) ...[
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                c.detail?.title ?? c.card.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w600,
-                                  shadows: [
-                                    Shadow(blurRadius: 4, color: Colors.black54)
-                                  ],
-                                ),
-                              ),
-                              if (c.onlineCount != null &&
-                                  c.onlineCount!.isNotEmpty)
-                                Text(
-                                  '${c.onlineCount} 人正在看',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.78),
-                                    fontSize: 11.5,
+              // Animated Overlay Controls (smooth fade + slide, NO milky glass over video)
+              if (!inPip)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                      opacity: _showControls ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      curve: _showControls
+                          ? TerebiMotion.smoothOut
+                          : TerebiMotion.smoothIn,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // Top gradient vignette
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: isFullscreen ? 86 : 56,
+                            child: const IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xB8000000),
+                                      Colors.transparent,
+                                    ],
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                      ] else
-                        const Spacer(),
-                      const SizedBox(width: 10),
-                      // Merged capsule glass pill: PiP + More (...)
-                      GlassContainer(
-                        shape:
-                            const LiquidRoundedSuperellipse(borderRadius: 22),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        height: 40,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_pipSupported)
-                              _pillIconTap(
-                                icon: Icons.picture_in_picture_alt_rounded,
-                                size: 18,
-                                onTap: () {
-                                  _enterPip();
-                                  _scheduleHideControls();
-                                },
                               ),
-                            _pillIconTap(
-                              icon: CupertinoIcons.ellipsis,
-                              size: 19,
-                              onTap: _openPlayerOptionsSheet,
                             ),
-                          ],
-                        ),
+                          ),
+                          // Bottom gradient vignette
+                          Positioned(
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            height: isFullscreen ? 128 : 82,
+                            child: const IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.bottomCenter,
+                                    end: Alignment.topCenter,
+                                    colors: [
+                                      Color(0xD6000000),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Top bar
+                          Positioned(
+                            top: isFullscreen ? math.max(topPad, 12) : 8,
+                            left: isFullscreen ? 18 : 10,
+                            right: isFullscreen ? 18 : 10,
+                            child: AnimatedSlide(
+                              offset: _showControls
+                                  ? Offset.zero
+                                  : const Offset(0, -0.18),
+                              duration: const Duration(milliseconds: 220),
+                              curve: TerebiMotion.smoothOut,
+                              child: Row(
+                                children: [
+                                  if (isFullscreen)
+                                    _plainIconTap(
+                                      icon: CupertinoIcons.chevron_back,
+                                      size: 22,
+                                      padding: const EdgeInsets.all(8),
+                                      onTap: () => _setFullscreen(false),
+                                    )
+                                  else
+                                    _stageCircleOverlayButton(
+                                      icon: CupertinoIcons.chevron_down,
+                                      onTap: () => Navigator.of(context).maybePop(),
+                                    ),
+                                  if (isFullscreen) ...[
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            c.detail?.title ?? c.card.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 15.5,
+                                              fontWeight: FontWeight.w600,
+                                              shadows: [
+                                                Shadow(
+                                                    blurRadius: 6,
+                                                    color: Colors.black87)
+                                              ],
+                                            ),
+                                          ),
+                                          if (c.onlineCount != null &&
+                                              c.onlineCount!.isNotEmpty)
+                                            Text(
+                                              '${c.onlineCount} 人正在看',
+                                              style: TextStyle(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.78),
+                                                fontSize: 11.5,
+                                                shadows: const [
+                                                  Shadow(
+                                                      blurRadius: 4,
+                                                      color: Colors.black87)
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (_pipSupported)
+                                      _plainIconTap(
+                                        icon: Icons.picture_in_picture_alt_rounded,
+                                        size: 20,
+                                        padding: const EdgeInsets.all(8),
+                                        onTap: () {
+                                          _enterPip();
+                                          _scheduleHideControls();
+                                        },
+                                      ),
+                                    _plainIconTap(
+                                      icon: CupertinoIcons.ellipsis,
+                                      size: 21,
+                                      padding: const EdgeInsets.all(8),
+                                      onTap: _openPlayerOptionsSheet,
+                                    ),
+                                  ] else ...[
+                                    const Spacer(),
+                                    // Portrait clean translucent pill: PiP + More (...)
+                                    Container(
+                                      height: 36,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4),
+                                      decoration: _darkOverlayPillDecoration(),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (_pipSupported)
+                                            _pillIconTap(
+                                              icon: Icons
+                                                  .picture_in_picture_alt_rounded,
+                                              size: 17,
+                                              onTap: () {
+                                                _enterPip();
+                                                _scheduleHideControls();
+                                              },
+                                            ),
+                                          _pillIconTap(
+                                            icon: CupertinoIcons.ellipsis,
+                                            size: 18,
+                                            onTap: _openPlayerOptionsSheet,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Bottom controls
+                          if (isFullscreen)
+                            _buildFullscreenBottomControls(c, settings)
+                          else
+                            _buildPortraitBottomControls(c, settings),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-
-                // Bottom controls
-                if (isFullscreen)
-                  _buildFullscreenBottomControls(c, settings)
-                else
-                  _buildPortraitBottomControls(c, settings),
-              ],
             ],
           ),
         );
@@ -1559,19 +1630,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final dur = c.duration;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
     final sidePad = math.max(MediaQuery.paddingOf(context).left, 20.0);
+    final accent = Theme.of(context).colorScheme.primary;
 
     return Positioned(
       left: sidePad,
       right: sidePad,
-      bottom: bottomPad + 12,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Floating progress pill with high-energy curve + SponsorBlock markers
-          GlassContainer(
-            shape: const LiquidRoundedSuperellipse(borderRadius: 18),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: Row(
+      bottom: bottomPad + 10,
+      child: AnimatedSlide(
+        offset: _showControls ? Offset.zero : const Offset(0, 0.16),
+        duration: const Duration(milliseconds: 220),
+        curve: TerebiMotion.smoothOut,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Clean full-width progress bar directly on gradient (no milky glass slab)
+            Row(
               children: [
                 Text(
                   Formatters.duration(pos.inSeconds),
@@ -1580,9 +1653,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     fontFeatures: [FontFeature.tabularFigures()],
+                    shadows: [Shadow(blurRadius: 4, color: Colors.black87)],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: _VideoProgressBar(
                     position: pos,
@@ -1590,7 +1664,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     buffered: c.buffered,
                     energyCurve: c.energyCurve,
                     sponsorSegments: c.sponsorSegments,
-                    height: 30,
+                    height: 28,
                     onSeekStart: () => _hideControlsTimer?.cancel(),
                     onSeekEnd: (d) {
                       c.seek(d);
@@ -1598,175 +1672,194 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Text(
                   Formatters.duration(dur.inSeconds),
-                  style: const TextStyle(
-                    color: Colors.white70,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.8),
                     fontSize: 12,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    shadows: const [
+                      Shadow(blurRadius: 4, color: Colors.black87)
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 10),
-          // Floating Liquid Glass control pills row (plain widgets inside GlassContainer!)
-          Row(
-            children: [
-              // Transport pill
-              GlassContainer(
-                shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _plainIconTap(
-                      icon: c.isPlaying
-                          ? CupertinoIcons.pause_fill
-                          : CupertinoIcons.play_fill,
-                      size: 20,
-                      onTap: () {
-                        c.togglePlay();
-                        _scheduleHideControls();
-                      },
-                    ),
-                    const SizedBox(width: 14),
-                    _plainIconTap(
-                      icon: CupertinoIcons.gobackward_10,
-                      size: 18,
-                      onTap: () {
-                        c.seekRelative(-10);
-                        _scheduleHideControls();
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    _plainIconTap(
-                      icon: CupertinoIcons.goforward_10,
-                      size: 18,
-                      onTap: () {
-                        c.seekRelative(10);
-                        _scheduleHideControls();
-                      },
-                    ),
-                  ],
+            const SizedBox(height: 6),
+            // Clean native-style controls row (no milky glass blobs)
+            Row(
+              children: [
+                _plainIconTap(
+                  icon: c.isPlaying
+                      ? CupertinoIcons.pause_fill
+                      : CupertinoIcons.play_fill,
+                  size: 21,
+                  padding: const EdgeInsets.all(8),
+                  onTap: () {
+                    c.togglePlay();
+                    _scheduleHideControls();
+                  },
                 ),
-              ),
-              const SizedBox(width: 10),
-              // Danmaku pill: toggle / compose / settings
-              GlassContainer(
-                shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _plainIconTap(
-                      icon: settings.danmakuEnabled
-                          ? CupertinoIcons.captions_bubble_fill
-                          : CupertinoIcons.captions_bubble,
-                      size: 19,
-                      color: settings.danmakuEnabled
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.white70,
-                      onTap: () {
-                        settings.update(() {
-                          settings.danmakuEnabled = !settings.danmakuEnabled;
-                        });
-                      },
+                _plainIconTap(
+                  icon: CupertinoIcons.gobackward_10,
+                  size: 19,
+                  padding: const EdgeInsets.all(8),
+                  onTap: () {
+                    c.seekRelative(-10);
+                    _scheduleHideControls();
+                  },
+                ),
+                _plainIconTap(
+                  icon: CupertinoIcons.goforward_10,
+                  size: 19,
+                  padding: const EdgeInsets.all(8),
+                  onTap: () {
+                    c.seekRelative(10);
+                    _scheduleHideControls();
+                  },
+                ),
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  width: 1,
+                  height: 16,
+                  color: Colors.white.withValues(alpha: 0.24),
+                ),
+                _plainIconTap(
+                  icon: settings.danmakuEnabled
+                      ? CupertinoIcons.captions_bubble_fill
+                      : CupertinoIcons.captions_bubble,
+                  size: 20,
+                  color: settings.danmakuEnabled
+                      ? accent
+                      : Colors.white.withValues(alpha: 0.6),
+                  padding: const EdgeInsets.all(8),
+                  onTap: () {
+                    settings.update(() {
+                      settings.danmakuEnabled = !settings.danmakuEnabled;
+                    });
+                    _scheduleHideControls();
+                  },
+                ),
+                _plainIconTap(
+                  icon: CupertinoIcons.slider_horizontal_3,
+                  size: 19,
+                  padding: const EdgeInsets.all(8),
+                  onTap: _openDanmakuSettings,
+                ),
+                const SizedBox(width: 4),
+                TerebiPressable(
+                  scale: 0.95,
+                  onTap: _openDanmakuComposer,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.36),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.22),
+                        width: 0.6,
+                      ),
                     ),
-                    const SizedBox(width: 14),
-                    GestureDetector(
-                      onTap: _openDanmakuComposer,
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(CupertinoIcons.pencil,
-                              size: 15, color: Colors.white),
-                          SizedBox(width: 4),
-                          Text(
-                            '发弹幕',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                            ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(CupertinoIcons.pencil,
+                            size: 13.5, color: Colors.white),
+                        SizedBox(width: 5),
+                        Text(
+                          '发弹幕…',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    _plainIconTap(
-                      icon: CupertinoIcons.slider_horizontal_3,
-                      size: 18,
-                      onTap: _openDanmakuSettings,
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              // Quality / Speed / Exit fullscreen pill
-              GlassContainer(
-                shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    GestureDetector(
-                      onTap: _openQualitySheet,
-                      child: Text(
-                        _currentQualityLabel(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
                         ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    GestureDetector(
-                      onTap: _openSpeedSheet,
-                      child: Text(
-                        c.playbackRate == 1.0
-                            ? '倍速'
-                            : '${c.playbackRate}x',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    _plainIconTap(
-                      icon: CupertinoIcons.arrow_down_right_arrow_up_left,
-                      size: 18,
-                      onTap: () => _setFullscreen(false),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                const Spacer(),
+                TerebiPressable(
+                  scale: 0.94,
+                  onTap: _openQualitySheet,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    child: Text(
+                      _currentQualityLabel(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        shadows: [Shadow(blurRadius: 4, color: Colors.black87)],
+                      ),
+                    ),
+                  ),
+                ),
+                TerebiPressable(
+                  scale: 0.94,
+                  onTap: _openSpeedSheet,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    child: Text(
+                      c.playbackRate == 1.0 ? '倍速' : '${c.playbackRate}x',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        shadows: [Shadow(blurRadius: 4, color: Colors.black87)],
+                      ),
+                    ),
+                  ),
+                ),
+                _plainIconTap(
+                  icon: CupertinoIcons.arrow_down_right_arrow_up_left,
+                  size: 19,
+                  padding: const EdgeInsets.all(8),
+                  onTap: () => _setFullscreen(false),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _stageCircleGlassButton({
+  BoxDecoration _darkOverlayPillDecoration({double radius = 999}) {
+    return BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.44),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: 0.16),
+        width: 0.5,
+      ),
+    );
+  }
+
+  Widget _stageCircleOverlayButton({
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TerebiPressable(
+      scale: 0.9,
       onTap: onTap,
-      child: GlassContainer(
-        width: 40,
-        height: 40,
-        shape: const LiquidOval(),
+      child: Container(
+        width: 36,
+        height: 36,
         alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.44),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.16),
+            width: 0.5,
+          ),
+        ),
         child: Icon(icon, size: 17, color: Colors.white),
       ),
     );
@@ -1923,30 +2016,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ],
               ),
 
-              // Expandable description card
-              if (_descExpanded && hasDesc) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: secondaryBg,
-                    borderRadius: BorderRadius.circular(AppMetrics.cardRadius),
-                    border: Border.all(
-                      color: hairlineColor,
-                      width: AppMetrics.hairline,
-                    ),
-                  ),
-                  child: SelectableText(
-                    descText,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: primaryText.withValues(alpha: 0.86),
-                    ),
-                  ),
-                ),
-              ],
+              // Smoothly animated expandable description card
+              AnimatedSize(
+                duration: TerebiMotion.normal,
+                curve: TerebiMotion.emphasized,
+                alignment: Alignment.topCenter,
+                child: (_descExpanded && hasDesc)
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: secondaryBg,
+                            borderRadius:
+                                BorderRadius.circular(AppMetrics.cardRadius),
+                            border: Border.all(
+                              color: hairlineColor,
+                              width: AppMetrics.hairline,
+                            ),
+                          ),
+                          child: SelectableText(
+                            descText,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: primaryText.withValues(alpha: 0.86),
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
 
               // Resume hint pill
               if (!_resumeDismissed &&
@@ -2490,12 +2591,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     required VoidCallback onTap,
     VoidCallback? onLongPress,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TerebiPressable(
+      scale: 0.93,
+      enableHaptic: true,
       onTap: onTap,
       onLongPress: onLongPress,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: TerebiMotion.fast,
+        curve: TerebiMotion.smoothOut,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: active ? accent.withValues(alpha: 0.12) : secondaryBg,
@@ -2925,7 +3028,20 @@ class _PlayerCommentPreviewCardState extends State<_PlayerCommentPreviewCard> {
             const SizedBox(height: 8),
             if (current != null)
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
+                duration: const Duration(milliseconds: 300),
+                switchInCurve: TerebiMotion.smoothOut,
+                switchOutCurve: TerebiMotion.smoothIn,
+                transitionBuilder: (child, anim) {
+                  final isIncoming = child.key == ValueKey<int>(current.rpid);
+                  final offsetAnim = Tween<Offset>(
+                    begin: Offset(0, isIncoming ? 0.35 : -0.35),
+                    end: Offset.zero,
+                  ).animate(anim);
+                  return FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(position: offsetAnim, child: child),
+                  );
+                },
                 child: Row(
                   key: ValueKey<int>(current.rpid),
                   crossAxisAlignment: CrossAxisAlignment.start,

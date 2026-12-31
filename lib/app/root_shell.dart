@@ -1,11 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../features/dynamics/dynamics_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/search/search_screen.dart';
 import 'app_metrics.dart';
+import 'app_motion.dart';
 
 class RootShell extends StatefulWidget {
   const RootShell({super.key});
@@ -41,7 +43,7 @@ class _RootShellState extends State<RootShell> {
 
   void _openSearch() {
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => const SearchScreen(),
       ),
     );
@@ -59,7 +61,11 @@ class _RootShellState extends State<RootShell> {
       topEdgeFade: false,
       bottomBar: GlassTabBar.minimizable(
         selectedIndex: _selectedTab,
-        onTabSelected: (index) => setState(() => _selectedTab = index),
+        onTabSelected: (index) {
+          if (index == _selectedTab) return;
+          HapticFeedback.selectionClick();
+          setState(() => _selectedTab = index);
+        },
         scrollController: _activeScroll,
         tabs: [
           GlassTab(
@@ -88,10 +94,44 @@ class _RootShellState extends State<RootShell> {
       body: IndexedStack(
         index: _selectedTab,
         children: [
-          HomeScreen(scrollController: _homeScroll),
-          DynamicsScreen(scrollController: _dynamicsScroll),
-          ProfileScreen(scrollController: _profileScroll),
+          _TabTransitionPane(
+            active: _selectedTab == 0,
+            child: HomeScreen(scrollController: _homeScroll),
+          ),
+          _TabTransitionPane(
+            active: _selectedTab == 1,
+            child: DynamicsScreen(scrollController: _dynamicsScroll),
+          ),
+          _TabTransitionPane(
+            active: _selectedTab == 2,
+            child: ProfileScreen(scrollController: _profileScroll),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _TabTransitionPane extends StatelessWidget {
+  const _TabTransitionPane({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !active,
+      child: AnimatedOpacity(
+        opacity: active ? 1.0 : 0.0,
+        duration: TerebiMotion.fast,
+        curve: TerebiMotion.emphasized,
+        child: AnimatedScale(
+          scale: active ? 1.0 : 0.985,
+          duration: TerebiMotion.normal,
+          curve: TerebiMotion.smoothOut,
+          child: child,
+        ),
       ),
     );
   }

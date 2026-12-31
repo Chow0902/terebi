@@ -121,7 +121,7 @@ class _WatchLaterScreenState extends State<WatchLaterScreen> {
       startIndex: safeIndex,
     );
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(card: cards[safeIndex]),
       ),
     );

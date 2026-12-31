@@ -139,7 +139,7 @@ class _BangumiDetailScreenState extends State<BangumiDetailScreen> {
       currentIndex: index,
     );
     Navigator.of(context).push(
-      GlassPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           card: card,
           bangumiContext: ctx,

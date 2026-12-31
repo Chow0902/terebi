@@ -157,7 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(CupertinoIcons.bell),
                 onPressed: () async {
                   await Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const MessagesScreen(),
                     ),
                   );
@@ -187,7 +187,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           GlassIconButton(
             icon: const Icon(CupertinoIcons.gear),
             onPressed: () => Navigator.of(context).push(
-              GlassPageRoute<void>(
+              MaterialPageRoute<void>(
                 builder: (_) => const SettingsScreen(),
               ),
             ),
@@ -208,17 +208,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 isDark: isDark,
                 accent: accent,
                 onTapProfile: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => UserSpaceScreen(mid: profile.mid),
                   ),
                 ),
                 onTapFollowing: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => const FollowingScreen(initialTab: 0),
                   ),
                 ),
                 onTapFollowers: () => Navigator.of(context).push(
-                  GlassPageRoute<void>(
+                  MaterialPageRoute<void>(
                     builder: (_) => const FollowingScreen(initialTab: 1),
                   ),
                 ),
@@ -249,7 +249,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const HistoryScreen(),
                     ),
                   ),
@@ -313,7 +313,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => Navigator.of(context).push(
-                        GlassPageRoute<void>(
+                        MaterialPageRoute<void>(
                           builder: (_) => PlayerScreen(card: e.toVideoCard()),
                         ),
                       ),
@@ -368,7 +368,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: '待看队列',
                   isDark: isDark,
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const WatchLaterScreen(),
                     ),
                   ),
@@ -380,7 +380,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: '收藏夹与合集',
                   isDark: isDark,
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const FavoritesScreen(),
                     ),
                   ),
@@ -392,7 +392,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: '追番与追剧',
                   isDark: isDark,
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const MyBangumiScreen(),
                     ),
                   ),
@@ -404,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: '关注与粉丝',
                   isDark: isDark,
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const FollowingScreen(),
                     ),
                   ),
@@ -444,7 +444,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: isDark ? Colors.white38 : Colors.black38,
                   ),
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const BlocklistScreen(),
                     ),
                   ),
@@ -458,7 +458,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: isDark ? Colors.white38 : Colors.black38,
                   ),
                   onTap: () => Navigator.of(context).push(
-                    GlassPageRoute<void>(
+                    MaterialPageRoute<void>(
                       builder: (_) => const SettingsScreen(),
                     ),
                   ),

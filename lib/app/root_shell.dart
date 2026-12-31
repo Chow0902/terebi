@@ -1,0 +1,94 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../features/dynamics/dynamics_screen.dart';
+import '../features/home/home_screen.dart';
+import '../features/profile/profile_screen.dart';
+import '../features/search/search_screen.dart';
+import 'app_metrics.dart';
+
+class RootShell extends StatefulWidget {
+  const RootShell({super.key});
+
+  @override
+  State<RootShell> createState() => _RootShellState();
+}
+
+class _RootShellState extends State<RootShell> {
+  int _selectedTab = 0;
+  final ScrollController _homeScroll = ScrollController();
+  final ScrollController _dynamicsScroll = ScrollController();
+  final ScrollController _profileScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _homeScroll.dispose();
+    _dynamicsScroll.dispose();
+    _profileScroll.dispose();
+    super.dispose();
+  }
+
+  ScrollController get _activeScroll {
+    switch (_selectedTab) {
+      case 1:
+        return _dynamicsScroll;
+      case 2:
+        return _profileScroll;
+      default:
+        return _homeScroll;
+    }
+  }
+
+  void _openSearch() {
+    Navigator.of(context).push(
+      GlassPageRoute<void>(
+        builder: (_) => const SearchScreen(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return GlassScaffold(
+      background: AppMetrics.buildBackground(context),
+      edgeFade: true,
+      bottomBar: GlassTabBar.minimizable(
+        selectedIndex: _selectedTab,
+        onTabSelected: (index) => setState(() => _selectedTab = index),
+        scrollController: _activeScroll,
+        tabs: [
+          GlassTab(
+            label: '首页',
+            icon: const Icon(CupertinoIcons.house),
+            activeIcon: Icon(CupertinoIcons.house_fill, color: accent),
+          ),
+          GlassTab(
+            label: '动态',
+            icon: const Icon(CupertinoIcons.square_stack_3d_up),
+            activeIcon:
+                Icon(CupertinoIcons.square_stack_3d_up_fill, color: accent),
+          ),
+          GlassTab(
+            label: '我的',
+            icon: const Icon(CupertinoIcons.person),
+            activeIcon: Icon(CupertinoIcons.person_fill, color: accent),
+          ),
+        ],
+        trailingButton: GlassTabBarTrailingButton(
+          icon: const Icon(CupertinoIcons.search),
+          label: '搜索',
+          onTap: _openSearch,
+        ),
+      ),
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          HomeScreen(scrollController: _homeScroll),
+          DynamicsScreen(scrollController: _dynamicsScroll),
+          ProfileScreen(scrollController: _profileScroll),
+        ],
+      ),
+    );
+  }
+}

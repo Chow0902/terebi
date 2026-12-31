@@ -1,0 +1,144 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - flutter-android
+    tags:
+      - 'android-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Flutter Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter 3.47.9
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Verify toolchain
+        run: |
+          flutter --version
+          dart --version
+
+      - name: Generate Android Gradle scaffold (without overwriting Dart source)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/terebi_scaffold android
+          mkdir -p /tmp/terebi_scaffold
+          flutter create --platforms=android --org com.terebi --project-name terebi /tmp/terebi_scaffold
+          cp -r /tmp/terebi_scaffold/android ./android
+          rm -rf /tmp/terebi_scaffold
+
+          # Apply custom AndroidManifest.xml and launcher icons
+          cp android_config/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp -r android_config/res/mipmap-* android/app/src/main/res/
+
+          # Place MainActivity in com.terebi.android and align package IDs
+          rm -rf android/app/src/main/kotlin/com/terebi/terebi
+          mkdir -p android/app/src/main/kotlin/com/terebi/android
+          cp android_config/MainActivity.kt android/app/src/main/kotlin/com/terebi/android/MainActivity.kt
+
+          # Patch Kotlin DSL or Groovy app build.gradle for minSdk 24, package id, and libmpv packaging
+          python3 - <<'PY'
+          import pathlib, re
+
+          kts = pathlib.Path("android/app/build.gradle.kts")
+          groovy = pathlib.Path("android/app/build.gradle")
+
+          if kts.exists():
+              txt = kts.read_text(encoding="utf-8")
+              txt = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.terebi.android"', txt)
+              txt = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.terebi.android"', txt)
+              txt = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = maxOf(flutter.minSdkVersion, 24)', txt)
+              txt = re.sub(r'minSdk\s*=\s*\d+', 'minSdk = 24', txt)
+              if "packaging {" not in txt and "packagingOptions {" not in txt:
+                  marker = "\n    buildTypes {"
+                  insert = (
+                      '\n    packaging {\n'
+                      '        jniLibs {\n'
+                      '            pickFirsts += listOf(\n'
+                      '                "lib/**/libc++_shared.so",\n'
+                      '                "lib/**/libavcodec.so",\n'
+                      '                "lib/**/libavformat.so",\n'
+                      '                "lib/**/libavutil.so",\n'
+                      '                "lib/**/libswscale.so",\n'
+                      '                "lib/**/libswresample.so",\n'
+                      '            )\n'
+                      '        }\n'
+                      '    }\n'
+                  )
+                  if marker in txt:
+                      txt = txt.replace(marker, insert + marker, 1)
+              kts.write_text(txt, encoding="utf-8")
+              print("Patched build.gradle.kts")
+          elif groovy.exists():
+              txt = groovy.read_text(encoding="utf-8")
+              txt = re.sub(r'namespace\s*["\'][^"\']+["\']', 'namespace "com.terebi.android"', txt)
+              txt = re.sub(r'applicationId\s*["\'][^"\']+["\']', 'applicationId "com.terebi.android"', txt)
+              txt = re.sub(r'minSdk\s*=?\s*flutter\.minSdkVersion', 'minSdk = Math.max(flutter.minSdkVersion, 24)', txt)
+              groovy.write_text(txt, encoding="utf-8")
+              print("Patched build.gradle")
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build release APK (split per ABI)
+        run: flutter build apk --release --split-per-abi --no-tree-shake-icons
+
+      - name: Checksum and list APK artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build/app/outputs/flutter-apk
+          ls -lh *.apk
+          sha256sum app-*-release.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terebi-Android-APKs
+          path: |
+            build/app/outputs/flutter-apk/app-*-release.apk
+            build/app/outputs/flutter-apk/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          files=(build/app/outputs/flutter-apk/app-*-release.apk build/app/outputs/flutter-apk/SHA256SUMS.txt)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Terebi Android $tag" --generate-notes
+          fi

@@ -20,14 +20,15 @@ import '../player/player_screen.dart';
 import '../profile/user_space_screen.dart';
 
 enum _HomeFeed {
-  recommend('推荐'),
-  popular('热门'),
-  ranking('排行'),
-  live('直播'),
-  bangumi('番剧');
+  recommend('推荐', CupertinoIcons.sparkles),
+  popular('热门', CupertinoIcons.flame),
+  ranking('排行', CupertinoIcons.chart_bar),
+  live('直播', Icons.sensors_rounded),
+  bangumi('番剧', CupertinoIcons.tv);
 
-  const _HomeFeed(this.label);
+  const _HomeFeed(this.label, this.icon);
   final String label;
+  final IconData icon;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -759,16 +760,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GlassScaffold(
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 18.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         centerTitle: true,
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: widget.scrollController,
         title: GlassPullDownButton(
+          icon: Icon(_feed.icon, size: 17),
           label: _feed.label,
           items: [
             for (final feed in _HomeFeed.values)
               GlassMenuItem(
                 title: _feed == feed ? '✓ ${feed.label}' : feed.label,
+                icon: Icon(feed.icon, size: 17),
                 onTap: () => _switchFeed(feed),
               ),
           ],

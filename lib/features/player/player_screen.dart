@@ -41,14 +41,20 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  static const MethodChannel _pipChannel =
+      MethodChannel('com.terebi.android/pip');
+
   late final TerebiPlayerController _controller;
 
   bool _isFullscreen = false;
   bool _showControls = true;
   bool _descExpanded = false;
+  bool _showAiSummary = false;
   bool _aiExpanded = false;
   bool _resumeDismissed = false;
   bool _isLongPressSpeed = false;
+  bool _isVideoFilled = false;
+  bool _pipSupported = false;
   double _rateBeforeLongPress = 1.0;
 
   Duration? _dragSeekTarget;
@@ -75,7 +81,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
     SettingsStore.shared.addListener(_onSettingsChanged);
     PlaybackQueue.shared.syncCurrent(widget.card.bvid);
     unawaited(_controller.load());
+    unawaited(_checkPipSupport());
     _scheduleHideControls();
+  }
+
+  Future<void> _checkPipSupport() async {
+    try {
+      final supported =
+          await _pipChannel.invokeMethod<bool>('isSupported') ?? false;
+      if (mounted && supported != _pipSupported) {
+        setState(() => _pipSupported = supported);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _enterPip() async {
+    try {
+      final ratio = _controller.videoAspectRatio.clamp(0.45, 2.35);
+      const den = 100;
+      final num = (ratio * den).round().clamp(45, 235);
+      final ok = await _pipChannel.invokeMethod<bool>(
+            'enter',
+            {'numerator': num, 'denominator': den},
+          ) ??
+          false;
+      if (!ok && mounted) {
+        TerebiToast.show(context, '当前设备不支持画中画');
+      }
+    } catch (_) {
+      if (mounted) {
+        TerebiToast.show(context, '无法进入画中画模式');
+      }
+    }
   }
 
   @override
@@ -304,16 +341,165 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _handleWatchLater() async {
     if (!await _ensureLogin()) return;
     try {
-      await _controller.addToWatchLater();
-      if (mounted) {
-        TerebiToast.show(context, '已加入稍后再看', icon: CupertinoIcons.clock_fill);
-      }
+      await _controller.toggleWatchLater();
     } catch (e) {
       if (mounted) {
         TerebiToast.show(context, '$e',
             icon: CupertinoIcons.exclamationmark_circle);
       }
     }
+  }
+
+  void _openPlayerOptionsSheet() {
+    _hideControlsTimer?.cancel();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = Theme.of(context).colorScheme.primary;
+    final c = _controller;
+    GlassModalSheet.show<void>(
+      context: context,
+      detents: const {GlassSheetDetent.fitted},
+      surfaceStyle: GlassSurfaceStyle.solid,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.paddingOf(ctx).bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 6, bottom: 10),
+                child: Text(
+                  '播放选项',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF111114),
+                  ),
+                ),
+              ),
+              GlassGroupedSection(
+                surfaceStyle: GlassSurfaceStyle.solid,
+                children: [
+                  GlassListTile(
+                    leading: Icon(CupertinoIcons.sparkles, color: accent),
+                    title: const Text('画质'),
+                    trailing: Text(
+                      _currentQualityLabel(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: isDark ? Colors.white60 : Colors.black54,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openQualitySheet();
+                    },
+                  ),
+                  GlassListTile(
+                    leading: const Icon(CupertinoIcons.speedometer),
+                    title: const Text('播放倍速'),
+                    trailing: Text(
+                      c.playbackRate == 1.0 ? '正常' : '${c.playbackRate}x',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: isDark ? Colors.white60 : Colors.black54,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openSpeedSheet();
+                    },
+                  ),
+                  if (c.subtitles.isNotEmpty)
+                    GlassListTile(
+                      leading: const Icon(CupertinoIcons.captions_bubble),
+                      title: const Text('CC 字幕'),
+                      trailing: Text(
+                        c.selectedSubtitleIndex != null
+                            ? c.subtitles[c.selectedSubtitleIndex!].lanDoc
+                            : '关闭',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _openSubtitleSheet();
+                      },
+                    ),
+                  GlassListTile(
+                    leading: Icon(_isVideoFilled
+                        ? CupertinoIcons.arrow_down_right_arrow_up_left
+                        : CupertinoIcons.arrow_up_left_arrow_down_right),
+                    title: Text(_isVideoFilled ? '画面适应（不裁剪）' : '铺满画面'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      setState(() => _isVideoFilled = !_isVideoFilled);
+                    },
+                  ),
+                  GlassListTile(
+                    leading: const Icon(CupertinoIcons.slider_horizontal_3),
+                    title: const Text('弹幕设置'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openDanmakuSettings();
+                    },
+                  ),
+                  GlassListTile(
+                    leading: const Icon(CupertinoIcons.pencil),
+                    title: const Text('发弹幕'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openDanmakuComposer();
+                    },
+                  ),
+                  GlassListTile(
+                    leading: const Icon(CupertinoIcons.list_bullet),
+                    title: const Text('播放队列'),
+                    trailing: Text(
+                      PlaybackQueue.shared.isEmpty
+                          ? '空'
+                          : '${PlaybackQueue.shared.length}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: isDark ? Colors.white60 : Colors.black54,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openQueueSheet();
+                    },
+                  ),
+                  if (_pipSupported)
+                    GlassListTile(
+                      leading: const Icon(Icons.picture_in_picture_alt_rounded),
+                      title: const Text('画中画'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _enterPip();
+                      },
+                    ),
+                  GlassListTile(
+                    leading: const Icon(CupertinoIcons.share),
+                    title: const Text('复制视频链接'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _handleShare();
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _handleShare() async {
@@ -718,62 +904,112 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final topPad = MediaQuery.paddingOf(context).top;
+    final media = MediaQuery.of(context);
+    final topPad = media.padding.top;
+    final size = media.size;
+    final overviewBg = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    final inPipWindow = size.height < 280;
 
-    return PopScope(
-      canPop: !_isFullscreen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _isFullscreen) {
-          _setFullscreen(false);
-        }
-      },
-      child: GlassScaffold(
-        background: _isFullscreen
-            ? const ColoredBox(color: Colors.black)
-            : AppMetrics.buildBackground(context),
-        body: _isFullscreen
-            ? _buildPlayerStage(isFullscreen: true)
-            : Column(
-                children: [
-                  Container(
-                    color: Colors.black,
-                    padding: EdgeInsets.only(top: topPad),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: _buildPlayerStage(isFullscreen: false),
+    final rawNaturalHeight = size.width / _controller.videoAspectRatio;
+    final minStageHeight = topPad + size.width * 9 / 16;
+    final maxStageHeight = size.height * 0.54;
+    final stageHeight = rawNaturalHeight
+        .clamp(minStageHeight, math.max(minStageHeight, maxStageHeight))
+        .toDouble();
+
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          (_isFullscreen || isDark) ? Brightness.light : Brightness.dark,
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: PopScope(
+        canPop: !_isFullscreen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _isFullscreen) {
+            _setFullscreen(false);
+          }
+        },
+        child: Scaffold(
+          backgroundColor: _isFullscreen || inPipWindow
+              ? Colors.black
+              : overviewBg,
+          body: _isFullscreen || inPipWindow
+              ? _buildPlayerStage(
+                  isFullscreen: _isFullscreen,
+                  stageHeight: size.height,
+                  inPip: inPipWindow,
+                )
+              : Column(
+                  children: [
+                    SizedBox(
+                      height: stageHeight,
+                      width: double.infinity,
+                      child: _buildPlayerStage(
+                        isFullscreen: false,
+                        stageHeight: stageHeight,
+                        inPip: false,
+                      ),
                     ),
-                  ),
-                  Expanded(child: _buildOverviewPane(isDark)),
-                ],
-              ),
+                    Container(
+                      height: AppMetrics.hairline,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.08),
+                    ),
+                    Expanded(child: _buildOverviewPane(isDark, overviewBg)),
+                  ],
+                ),
+        ),
       ),
     );
   }
 
-  Widget _buildPlayerStage({required bool isFullscreen}) {
+  Widget _buildPlayerStage({
+    required bool isFullscreen,
+    required double stageHeight,
+    required bool inPip,
+  }) {
     final c = _controller;
     final settings = SettingsStore.shared;
     final subtitle = c.activeSubtitleText;
     final hasSubtitle = subtitle != null && subtitle.trim().isNotEmpty;
     final activeSponsor = _activeSponsorSegment();
+    final topPad = MediaQuery.paddingOf(context).top;
 
     return LayoutBuilder(
       builder: (ctx, constraints) {
         final stageWidth = constraints.maxWidth;
+        final stageAspect =
+            constraints.maxHeight > 0 ? stageWidth / constraints.maxHeight : 16 / 9;
+        final videoRatio = c.videoAspectRatio;
+        final cropFactor = math.max(videoRatio / stageAspect, stageAspect / videoRatio);
+        // Seamlessly fill behind the status bar for standard 16:9 / 4:3 videos
+        // matching the iOS player while avoiding heavy cropping on extreme ratios.
+        final effectiveFit = (_isVideoFilled || (!isFullscreen && cropFactor <= 1.38))
+            ? BoxFit.cover
+            : BoxFit.contain;
+
         return ColoredBox(
           color: Colors.black,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Video surface
+              // Video surface edge-to-edge behind status bar
               Video(
                 controller: c.videoController,
                 controls: NoVideoControls,
+                fit: effectiveFit,
                 fill: Colors.black,
               ),
 
               // Danmaku layer
-              if (settings.danmakuEnabled)
+              if (settings.danmakuEnabled && !inPip)
                 IgnorePointer(
                   child: DanmakuCanvas(
                     items: c.danmakuItems,
@@ -786,11 +1022,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
 
               // CC Subtitle overlay
-              if (hasSubtitle)
+              if (hasSubtitle && !inPip)
                 Positioned(
                   left: isFullscreen ? 48 : 16,
                   right: isFullscreen ? 48 : 16,
-                  bottom: _showControls ? (isFullscreen ? 94 : 52) : 16,
+                  bottom: _showControls ? (isFullscreen ? 94 : 62) : 14,
                   child: IgnorePointer(
                     child: Center(
                       child: Container(
@@ -815,83 +1051,107 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                 ),
 
+              // Ambient 2dp bottom progress bar when controls are hidden
+              if (!inPip && !_showControls && !isFullscreen && c.duration.inMilliseconds > 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 2,
+                  child: IgnorePointer(
+                    child: _AmbientProgressBar(
+                      played: (c.position.inMilliseconds /
+                              c.duration.inMilliseconds)
+                          .clamp(0.0, 1.0)
+                          .toDouble(),
+                      buffered: (c.buffered.inMilliseconds /
+                              c.duration.inMilliseconds)
+                          .clamp(0.0, 1.0)
+                          .toDouble(),
+                      accent: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+
               // Gesture detector layer (single tap, double tap, long press, horizontal seek)
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _toggleControls,
-                onDoubleTapDown: (details) {
-                  final dx = details.localPosition.dx;
-                  if (dx < stageWidth * 0.35) {
-                    c.seekRelative(-10);
-                    _showTapFeedback('-10s', CupertinoIcons.gobackward_10);
-                  } else if (dx > stageWidth * 0.65) {
-                    c.seekRelative(10);
-                    _showTapFeedback('+10s', CupertinoIcons.goforward_10);
-                  } else {
-                    c.togglePlay();
-                    _showTapFeedback(
-                      c.isPlaying ? '播放' : '暂停',
-                      c.isPlaying
-                          ? CupertinoIcons.play_fill
-                          : CupertinoIcons.pause_fill,
-                    );
-                  }
-                },
-                onLongPressStart: (_) {
-                  _rateBeforeLongPress = c.playbackRate;
-                  setState(() => _isLongPressSpeed = true);
-                  c.setRate(2.0);
-                  HapticFeedback.selectionClick();
-                },
-                onLongPressEnd: (_) {
-                  setState(() => _isLongPressSpeed = false);
-                  c.setRate(_rateBeforeLongPress);
-                },
-                onLongPressCancel: () {
-                  if (_isLongPressSpeed) {
+              if (!inPip)
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _toggleControls,
+                  onDoubleTapDown: (details) {
+                    final dx = details.localPosition.dx;
+                    if (dx < stageWidth * 0.35) {
+                      c.seekRelative(-10);
+                      _showTapFeedback('-10s', CupertinoIcons.gobackward_10);
+                    } else if (dx > stageWidth * 0.65) {
+                      c.seekRelative(10);
+                      _showTapFeedback('+10s', CupertinoIcons.goforward_10);
+                    } else {
+                      c.togglePlay();
+                      _showTapFeedback(
+                        c.isPlaying ? '播放' : '暂停',
+                        c.isPlaying
+                            ? CupertinoIcons.play_fill
+                            : CupertinoIcons.pause_fill,
+                      );
+                    }
+                  },
+                  onLongPressStart: (_) {
+                    _rateBeforeLongPress = c.playbackRate;
+                    setState(() => _isLongPressSpeed = true);
+                    c.setRate(2.0);
+                    HapticFeedback.selectionClick();
+                  },
+                  onLongPressEnd: (_) {
                     setState(() => _isLongPressSpeed = false);
                     c.setRate(_rateBeforeLongPress);
-                  }
-                },
-                onHorizontalDragStart: (details) {
-                  if (c.duration.inMilliseconds <= 0) return;
-                  _hideControlsTimer?.cancel();
-                  _dragAccumDx = 0;
-                  _dragSeekStart = c.position;
-                  setState(() => _dragSeekTarget = c.position);
-                },
-                onHorizontalDragUpdate: (details) {
-                  final start = _dragSeekStart;
-                  if (start == null || c.duration.inMilliseconds <= 0) return;
-                  _dragAccumDx += details.delta.dx;
-                  final maxMs = c.duration.inMilliseconds;
-                  final deltaSec =
-                      (_dragAccumDx / stageWidth) * math.min(maxMs / 1000.0, 180.0);
-                  final targetMs =
-                      (start.inMilliseconds + (deltaSec * 1000).round())
-                          .clamp(0, maxMs)
-                          .toInt();
-                  setState(() => _dragSeekTarget = Duration(milliseconds: targetMs));
-                },
-                onHorizontalDragEnd: (_) {
-                  final target = _dragSeekTarget;
-                  setState(() {
-                    _dragSeekTarget = null;
-                    _dragSeekStart = null;
-                  });
-                  if (target != null) {
-                    c.seek(target);
-                  }
-                  _scheduleHideControls();
-                },
-                onHorizontalDragCancel: () {
-                  setState(() {
-                    _dragSeekTarget = null;
-                    _dragSeekStart = null;
-                  });
-                },
-                child: const SizedBox.expand(),
-              ),
+                  },
+                  onLongPressCancel: () {
+                    if (_isLongPressSpeed) {
+                      setState(() => _isLongPressSpeed = false);
+                      c.setRate(_rateBeforeLongPress);
+                    }
+                  },
+                  onHorizontalDragStart: (details) {
+                    if (c.duration.inMilliseconds <= 0) return;
+                    _hideControlsTimer?.cancel();
+                    _dragAccumDx = 0;
+                    _dragSeekStart = c.position;
+                    setState(() => _dragSeekTarget = c.position);
+                  },
+                  onHorizontalDragUpdate: (details) {
+                    final start = _dragSeekStart;
+                    if (start == null || c.duration.inMilliseconds <= 0) return;
+                    _dragAccumDx += details.delta.dx;
+                    final maxMs = c.duration.inMilliseconds;
+                    final deltaSec = (_dragAccumDx / stageWidth) *
+                        math.min(maxMs / 1000.0, 180.0);
+                    final targetMs =
+                        (start.inMilliseconds + (deltaSec * 1000).round())
+                            .clamp(0, maxMs)
+                            .toInt();
+                    setState(
+                        () => _dragSeekTarget = Duration(milliseconds: targetMs));
+                  },
+                  onHorizontalDragEnd: (_) {
+                    final target = _dragSeekTarget;
+                    setState(() {
+                      _dragSeekTarget = null;
+                      _dragSeekStart = null;
+                    });
+                    if (target != null) {
+                      c.seek(target);
+                    }
+                    _scheduleHideControls();
+                  },
+                  onHorizontalDragCancel: () {
+                    setState(() {
+                      _dragSeekTarget = null;
+                      _dragSeekStart = null;
+                    });
+                  },
+                  child: const SizedBox.expand(),
+                ),
 
               // Loading / Error states
               if (c.error != null)
@@ -933,9 +1193,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
 
               // Long-press 2× speed indicator
-              if (_isLongPressSpeed)
+              if (_isLongPressSpeed && !inPip)
                 Positioned(
-                  top: isFullscreen ? MediaQuery.paddingOf(context).top + 14 : 10,
+                  top: topPad + 12,
                   left: 0,
                   right: 0,
                   child: IgnorePointer(
@@ -967,7 +1227,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
 
               // Horizontal drag seek preview
-              if (_dragSeekTarget != null)
+              if (_dragSeekTarget != null && !inPip)
                 Center(
                   child: IgnorePointer(
                     child: GlassContainer(
@@ -988,7 +1248,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
 
               // Double-tap seek feedback
-              if (_tapFeedbackText != null && _dragSeekTarget == null)
+              if (_tapFeedbackText != null && _dragSeekTarget == null && !inPip)
                 Center(
                   child: IgnorePointer(
                     child: GlassContainer(
@@ -1018,13 +1278,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
 
               // SponsorBlock skip pill
-              if (activeSponsor != null)
+              if (activeSponsor != null && !inPip)
                 Positioned(
                   right: isFullscreen ? 24 : 12,
-                  bottom: _showControls ? (isFullscreen ? 104 : 58) : 14,
+                  bottom: _showControls ? (isFullscreen ? 104 : 68) : 14,
                   child: GestureDetector(
-                    onTap: () => c.seek(
-                        Duration(milliseconds: (activeSponsor.end * 1000).round())),
+                    onTap: () => c.seek(Duration(
+                        milliseconds: (activeSponsor.end * 1000).round())),
                     child: GlassContainer(
                       shape: const LiquidRoundedSuperellipse(borderRadius: 16),
                       padding: const EdgeInsets.symmetric(
@@ -1050,53 +1310,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
 
               // Overlay controls
-              if (_showControls) ...[
-                // Top gradient
+              if (_showControls && !inPip) ...[
+                // Top gradient vignette (subtle so status bar icons are crisp)
                 Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
-                  height: isFullscreen ? 86 : 56,
+                  height: isFullscreen ? 104 : topPad + 54,
                   child: const IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.black87, Colors.transparent],
+                          colors: [Color(0x99000000), Colors.transparent],
                         ),
                       ),
                     ),
                   ),
                 ),
-                // Bottom gradient
+                // Bottom gradient vignette
                 Positioned(
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  height: isFullscreen ? 116 : 68,
+                  height: isFullscreen ? 124 : 78,
                   child: const IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.bottomCenter,
                           end: Alignment.topCenter,
-                          colors: [Colors.black87, Colors.transparent],
+                          colors: [Color(0xB8000000), Colors.transparent],
                         ),
                       ),
                     ),
                   ),
                 ),
 
-                // Top bar
+                // Top bar (1:1 iOS Screenshot 4: circular down chevron + merged PiP/more capsule)
                 Positioned(
-                  top: isFullscreen ? MediaQuery.paddingOf(context).top + 10 : 6,
-                  left: isFullscreen ? 18 : 6,
-                  right: isFullscreen ? 18 : 6,
+                  top: isFullscreen ? math.max(topPad, 12) : topPad + 6,
+                  left: isFullscreen ? 20 : 12,
+                  right: isFullscreen ? 20 : 12,
                   child: Row(
                     children: [
-                      _stageIconButton(
-                        icon: CupertinoIcons.chevron_back,
+                      _stageCircleGlassButton(
+                        icon: isFullscreen
+                            ? CupertinoIcons.chevron_back
+                            : CupertinoIcons.chevron_down,
                         onTap: () {
                           if (_isFullscreen) {
                             _setFullscreen(false);
@@ -1105,37 +1367,67 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           }
                         },
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          c.detail?.title ?? c.card.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: isFullscreen ? 15.5 : 13.5,
-                            fontWeight: FontWeight.w600,
-                            shadows: const [
-                              Shadow(blurRadius: 4, color: Colors.black87)
+                      if (isFullscreen) ...[
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                c.detail?.title ?? c.card.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  shadows: [
+                                    Shadow(blurRadius: 4, color: Colors.black54)
+                                  ],
+                                ),
+                              ),
+                              if (c.onlineCount != null &&
+                                  c.onlineCount!.isNotEmpty)
+                                Text(
+                                  '${c.onlineCount} 人正在看',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    fontSize: 11.5,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
+                      ] else
+                        const Spacer(),
+                      const SizedBox(width: 10),
+                      // Merged capsule glass pill: PiP + More (...)
+                      GlassContainer(
+                        shape:
+                            const LiquidRoundedSuperellipse(borderRadius: 22),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        height: 40,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_pipSupported)
+                              _pillIconTap(
+                                icon: Icons.picture_in_picture_alt_rounded,
+                                size: 18,
+                                onTap: () {
+                                  _enterPip();
+                                  _scheduleHideControls();
+                                },
+                              ),
+                            _pillIconTap(
+                              icon: CupertinoIcons.ellipsis,
+                              size: 19,
+                              onTap: _openPlayerOptionsSheet,
+                            ),
+                          ],
+                        ),
                       ),
-                      if (c.subtitles.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        _stageTextPill(
-                          label: c.selectedSubtitleIndex != null ? 'CC开' : 'CC',
-                          active: c.selectedSubtitleIndex != null,
-                          onTap: _openSubtitleSheet,
-                        ),
-                      ],
-                      if (!isFullscreen) ...[
-                        const SizedBox(width: 6),
-                        _stageIconButton(
-                          icon: CupertinoIcons.ellipsis,
-                          onTap: _openDanmakuSettings,
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -1158,80 +1450,103 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final pos = _dragSeekTarget ?? c.position;
     final dur = c.duration;
     return Positioned(
-      left: 8,
-      right: 8,
+      left: 12,
+      right: 12,
       bottom: 4,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _VideoProgressBar(
-            position: pos,
-            duration: dur,
-            buffered: c.buffered,
-            energyCurve: c.energyCurve,
-            sponsorSegments: c.sponsorSegments,
-            height: 24,
-            onSeekStart: () => _hideControlsTimer?.cancel(),
-            onSeekEnd: (d) {
-              c.seek(d);
-              _scheduleHideControls();
-            },
-          ),
+          // Progress row: 00:01  ───────  03:29 (clean thin white line matching iOS Screenshot 4)
           Row(
             children: [
-              _plainIconTap(
-                icon: c.isPlaying
-                    ? CupertinoIcons.pause_fill
-                    : CupertinoIcons.play_fill,
-                size: 18,
-                onTap: () {
-                  c.togglePlay();
-                  _scheduleHideControls();
-                },
-              ),
-              const SizedBox(width: 6),
               Text(
-                '${Formatters.duration(pos.inSeconds)} / ${Formatters.duration(dur.inSeconds)}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                Formatters.duration(pos.inSeconds),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.95),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  shadows: const [Shadow(blurRadius: 3, color: Colors.black54)],
                 ),
               ),
-              const Spacer(),
-              _plainIconTap(
-                icon: settings.danmakuEnabled
-                    ? CupertinoIcons.captions_bubble_fill
-                    : CupertinoIcons.captions_bubble,
-                size: 17,
-                onTap: () {
-                  settings.update(() {
-                    settings.danmakuEnabled = !settings.danmakuEnabled;
-                  });
-                },
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: _openQualitySheet,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  child: Text(
-                    _currentQualityLabel(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _VideoProgressBar(
+                  position: pos,
+                  duration: dur,
+                  buffered: c.buffered,
+                  energyCurve: c.energyCurve,
+                  sponsorSegments: c.sponsorSegments,
+                  minimalThumb: true,
+                  height: 22,
+                  onSeekStart: () => _hideControlsTimer?.cancel(),
+                  onSeekEnd: (d) {
+                    c.seek(d);
+                    _scheduleHideControls();
+                  },
                 ),
               ),
-              const SizedBox(width: 6),
-              _plainIconTap(
-                icon: CupertinoIcons.arrow_up_left_arrow_down_right,
-                size: 17,
-                onTap: () => _setFullscreen(true),
+              const SizedBox(width: 10),
+              Text(
+                Formatters.duration(dur.inSeconds),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.78),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  shadows: const [Shadow(blurRadius: 3, color: Colors.black54)],
+                ),
               ),
             ],
+          ),
+          // Icon row: Play/Pause ... Danmaku toggle, Sliders, Fullscreen
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                _plainIconTap(
+                  icon: c.isPlaying
+                      ? CupertinoIcons.pause_fill
+                      : CupertinoIcons.play_fill,
+                  size: 18,
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  onTap: () {
+                    c.togglePlay();
+                    _scheduleHideControls();
+                  },
+                ),
+                const Spacer(),
+                _plainIconTap(
+                  icon: settings.danmakuEnabled
+                      ? CupertinoIcons.captions_bubble_fill
+                      : CupertinoIcons.captions_bubble,
+                  color: settings.danmakuEnabled
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.52),
+                  size: 18,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  onTap: () {
+                    settings.update(() {
+                      settings.danmakuEnabled = !settings.danmakuEnabled;
+                    });
+                    _scheduleHideControls();
+                  },
+                ),
+                _plainIconTap(
+                  icon: CupertinoIcons.slider_horizontal_3,
+                  color: Colors.white.withValues(alpha: 0.92),
+                  size: 17,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  onTap: _openDanmakuSettings,
+                ),
+                _plainIconTap(
+                  icon: CupertinoIcons.arrow_up_left_arrow_down_right,
+                  size: 16,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  onTap: () => _setFullscreen(true),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1440,7 +1755,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  Widget _stageIconButton({
+  Widget _stageCircleGlassButton({
     required IconData icon,
     required VoidCallback onTap,
   }) {
@@ -1448,31 +1763,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: GlassContainer(
-        shape: const LiquidRoundedSuperellipse(borderRadius: 18),
-        padding: const EdgeInsets.all(7),
+        width: 40,
+        height: 40,
+        shape: const LiquidOval(),
+        alignment: Alignment.center,
         child: Icon(icon, size: 17, color: Colors.white),
       ),
     );
   }
 
-  Widget _stageTextPill({
-    required String label,
-    required bool active,
+  Widget _pillIconTap({
+    required IconData icon,
+    required double size,
     required VoidCallback onTap,
   }) {
-    final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: GlassContainer(
-        shape: const LiquidRoundedSuperellipse(borderRadius: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? accent : Colors.white,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-          ),
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Center(
+          child: Icon(icon, size: size, color: Colors.white),
         ),
       ),
     );
@@ -1483,666 +1795,879 @@ class _PlayerScreenState extends State<PlayerScreen> {
     required double size,
     required VoidCallback onTap,
     Color color = Colors.white,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(4),
   }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Icon(icon, size: size, color: color),
+        padding: padding,
+        child: Icon(
+          icon,
+          size: size,
+          color: color,
+          shadows: const [Shadow(blurRadius: 3, color: Colors.black54)],
+        ),
       ),
     );
   }
 
-  // ---- Portrait Overview Pane ----
+  // ---- Portrait Overview Pane (1:1 iOS Screenshot 4 + PlayerView.swift) ----
 
-  Widget _buildOverviewPane(bool isDark) {
+  Widget _buildOverviewPane(bool isDark, Color overviewBg) {
     final c = _controller;
     final detail = c.detail;
     final accent = Theme.of(context).colorScheme.primary;
-    final metaColor = isDark ? Colors.white60 : Colors.black54;
+    final primaryText = isDark ? Colors.white : const Color(0xFF111114);
+    final metaColor =
+        isDark ? const Color(0x99EBEBF5) : const Color(0x993C3C43);
+    final secondaryBg =
+        isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
+    final hairlineColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
     final pad = AppMetrics.horizontalPadding(context);
     final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     final title = detail?.title ?? c.card.title;
     final views = detail?.stat.view ?? c.card.views;
     final danmakus = detail?.stat.danmaku ?? c.card.danmakus;
-    final pubDateText =
-        detail != null && detail.pubdate > 0 ? Formatters.relativeEpoch(detail.pubdate) : '';
+    final pubDateText = detail != null && detail.pubdate > 0
+        ? Formatters.dateString(
+            DateTime.fromMillisecondsSinceEpoch(detail.pubdate * 1000))
+        : '';
+    final metaParts = <String>[
+      if (views > 0) '${Formatters.count(views)}次观看',
+      if (danmakus > 0) '${Formatters.count(danmakus)}条弹幕',
+      if (c.onlineCount != null && c.onlineCount!.isNotEmpty)
+        '${c.onlineCount}人在看',
+      if (pubDateText.isNotEmpty) pubDateText,
+      if (detail?.pubLocation != null && detail!.pubLocation!.isNotEmpty)
+        detail.pubLocation!,
+    ];
+    final metaLine = metaParts.join(' · ');
+    final descText = (detail?.desc ?? '').trim();
+    final hasDesc = descText.isNotEmpty && descText != '-';
+
     final ownerName = detail?.owner.name.isNotEmpty == true
         ? detail!.owner.name
         : c.card.ownerName;
     final ownerFace = detail?.owner.face ?? c.card.ownerFaceUrl;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 14, pad, bottomPad + 28),
-      children: [
-        // Title + expand toggle
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _descExpanded = !_descExpanded),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return ColoredBox(
+      color: overviewBg,
+      child: Stack(
+        children: [
+          ListView(
+            padding: EdgeInsets.fromLTRB(pad, 14, pad, bottomPad + 32),
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: _descExpanded ? 6 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.32,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF111114),
-                  ),
+              // Title
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 19,
+                  height: 1.28,
+                  fontWeight: FontWeight.w700,
+                  color: primaryText,
                 ),
               ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Icon(
-                  _descExpanded
-                      ? CupertinoIcons.chevron_up
-                      : CupertinoIcons.chevron_down,
-                  size: 16,
-                  color: metaColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
+              const SizedBox(height: 6),
 
-        // Meta line: views / danmaku / online / date / location
-        Wrap(
-          spacing: 12,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _metaStat(CupertinoIcons.play_rectangle, Formatters.count(views), metaColor),
-            _metaStat(CupertinoIcons.text_bubble, Formatters.count(danmakus), metaColor),
-            if (c.onlineCount != null && c.onlineCount!.isNotEmpty)
-              _metaStat(CupertinoIcons.person_2, '${c.onlineCount} 人在看', metaColor),
-            if (pubDateText.isNotEmpty)
-              Text(pubDateText, style: TextStyle(fontSize: 12, color: metaColor)),
-            if (detail?.pubLocation != null && detail!.pubLocation!.isNotEmpty)
-              Text(detail.pubLocation!, style: TextStyle(fontSize: 12, color: metaColor)),
-          ],
-        ),
-
-        // Expandable description
-        if (_descExpanded && detail != null && detail.desc.trim().isNotEmpty) ...[
-          const SizedBox(height: 10),
-          SelectableText(
-            detail.desc.trim(),
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: isDark ? Colors.white70 : Colors.black87,
-            ),
-          ),
-        ],
-
-        // Resume hint pill
-        if (!_resumeDismissed &&
-            c.resumeHintSec != null &&
-            c.resumeHintSec! > 3) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.clock, size: 15, color: accent),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '上次看到 ${Formatters.duration(c.resumeHintSec!)}',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    c.seek(Duration(seconds: c.resumeHintSec!));
-                    setState(() => _resumeDismissed = true);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    child: Text(
-                      '跳转',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: accent,
-                      ),
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => setState(() => _resumeDismissed = true),
-                  child: Icon(CupertinoIcons.xmark, size: 14, color: metaColor),
-                ),
-              ],
-            ),
-          ),
-        ],
-
-        // UP主 row (outside glass cards so + 关注 can be a prominent GlassButton.custom)
-        if (c.bangumiContext == null && ownerName.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              GestureDetector(
-                onTap: _openUserSpace,
-                child: BiliAvatar(url: ownerFace, size: 42),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _openUserSpace,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        ownerName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF111114),
-                        ),
-                      ),
-                      if (detail != null && detail.bvid.isNotEmpty)
-                        Text(
-                          detail.bvid,
-                          style: TextStyle(fontSize: 11.5, color: metaColor),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              GlassButton.custom(
-                style: c.isFollowing
-                    ? GlassButtonStyle.clear
-                    : GlassButtonStyle.prominent,
-                tintColor: c.isFollowing ? null : accent,
-                height: 36,
-                onTap: _handleFollow,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    c.isFollowing ? '已关注' : '+ 关注',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.isFollowing
-                          ? (isDark ? Colors.white70 : Colors.black87)
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-
-        // Horizontal action strip: 赞 / 币 / 收藏 / 稍后再看 / 弹幕 / 队列 / 分享
-        const SizedBox(height: 16),
-        _buildActionStrip(isDark, accent, detail),
-
-        // AI summary card
-        if (c.aiSummary != null) ...[
-          const SizedBox(height: 16),
-          _buildAiSummaryCard(c.aiSummary!, isDark, accent, metaColor),
-        ],
-
-        // Bangumi episodes
-        if (c.bangumiContext != null && c.bangumiContext!.episodes.length > 1) ...[
-          const SizedBox(height: 16),
-          _sectionHeader(
-            '${c.bangumiContext!.seasonTitle} (${c.bangumiContext!.episodes.length}集)',
-            isDark,
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: c.bangumiContext!.episodes.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (ctx, i) {
-                final ep = c.bangumiContext!.episodes[i];
-                final active = i == c.currentEpisodeIndex;
-                return _selectionPill(
-                  label: ep.displayTitle,
-                  active: active,
-                  accent: accent,
-                  isDark: isDark,
-                  onTap: () => c.switchEpisode(i),
-                );
-              },
-            ),
-          ),
-        ],
-
-        // Multi-page (分P)
-        if (detail != null && detail.pages.length > 1) ...[
-          const SizedBox(height: 16),
-          _sectionHeader('分P选集 (${detail.pages.length})', isDark),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 42,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: detail.pages.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (ctx, i) {
-                final page = detail.pages[i];
-                final active = i == c.currentPageIndex;
-                return _selectionPill(
-                  label: 'P${page.page} ${page.part}',
-                  active: active,
-                  accent: accent,
-                  isDark: isDark,
-                  onTap: () => c.switchPage(i),
-                );
-              },
-            ),
-          ),
-        ],
-
-        // UGC Season (合集)
-        if (detail?.ugcSeason != null &&
-            detail!.ugcSeason!.episodes.length > 1) ...[
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _sectionHeader(
-                  '合集 · ${detail.ugcSeason!.title}',
-                  isDark,
-                ),
-              ),
-              GestureDetector(
-                onTap: () {
-                  final eps = detail.ugcSeason!.episodes;
-                  final idx = eps
-                      .indexWhere((e) => e.bvid == detail.bvid)
-                      .clamp(0, eps.length - 1)
-                      .toInt();
-                  PlaybackQueue.shared.start(
-                    videos: eps.map((e) => e.toVideoCard()).toList(),
-                    title: detail.ugcSeason!.title,
-                    startIndex: idx,
-                  );
-                  TerebiToast.show(context, '已将合集加入播放队列',
-                      icon: CupertinoIcons.list_bullet);
-                },
-                child: Text(
-                  '加入队列',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: accent,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 42,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: detail.ugcSeason!.episodes.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (ctx, i) {
-                final ep = detail.ugcSeason!.episodes[i];
-                final active = ep.bvid == detail.bvid;
-                return _selectionPill(
-                  label: ep.title,
-                  active: active,
-                  accent: accent,
-                  isDark: isDark,
-                  onTap: () {
-                    if (!active) _openVideo(ep.toVideoCard());
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-
-        // Chapter pills (viewPoints)
-        if (c.viewPoints.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _sectionHeader('章节看点', isDark),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: c.viewPoints.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (ctx, i) {
-                final vp = c.viewPoints[i];
-                final curSec = c.position.inMilliseconds / 1000.0;
-                final active = curSec >= vp.from && curSec < vp.to;
-                return _selectionPill(
-                  label: '${Formatters.duration(vp.from.round())} ${vp.content}',
-                  active: active,
-                  accent: accent,
-                  isDark: isDark,
-                  onTap: () => c.seek(
-                      Duration(milliseconds: (vp.from * 1000).round())),
-                );
-              },
-            ),
-          ),
-        ],
-
-        // Comment preview card
-        const SizedBox(height: 16),
-        GestureDetector(
-          onTap: _openCommentsSheet,
-          child: GlassContainer.card(
-            surfaceStyle: GlassSurfaceStyle.solid,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.bubble_left_bubble_right,
-                    size: 18, color: accent),
-                const SizedBox(width: 10),
-                Text(
-                  '评论',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  Formatters.count(detail?.stat.reply ?? 0),
-                  style: TextStyle(fontSize: 13, color: metaColor),
-                ),
-                const Spacer(),
-                Text(
-                  '查看全部',
-                  style: TextStyle(fontSize: 12.5, color: metaColor),
-                ),
-                const SizedBox(width: 4),
-                Icon(CupertinoIcons.chevron_right, size: 14, color: metaColor),
-              ],
-            ),
-          ),
-        ),
-
-        // Related videos list
-        if (c.related.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _sectionHeader('相关推荐', isDark),
-          const SizedBox(height: 6),
-          ...c.related.map(
-            (rel) => RowVideoCard(
-              card: rel,
-              onTap: () => _openVideo(rel),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildActionStrip(bool isDark, Color accent, VideoDetail? detail) {
-    final c = _controller;
-    final dmEnabled = SettingsStore.shared.danmakuEnabled;
-    final items = <_ActionItem>[
-      _ActionItem(
-        icon: c.isLiked
-            ? CupertinoIcons.hand_thumbsup_fill
-            : CupertinoIcons.hand_thumbsup,
-        label: detail != null && detail.stat.like > 0
-            ? Formatters.count(detail.stat.like + (c.isLiked ? 1 : 0))
-            : '赞',
-        active: c.isLiked,
-        onTap: _handleLike,
-        onLongPress: _handleTriple,
-      ),
-      _ActionItem(
-        icon: c.coinCount > 0
-            ? CupertinoIcons.money_dollar_circle_fill
-            : CupertinoIcons.money_dollar_circle,
-        label: detail != null && detail.stat.coin > 0
-            ? Formatters.count(detail.stat.coin)
-            : '投币',
-        active: c.coinCount > 0,
-        onTap: _handleCoin,
-      ),
-      _ActionItem(
-        icon: c.isFavorited ? CupertinoIcons.star_fill : CupertinoIcons.star,
-        label: detail != null && detail.stat.favorite > 0
-            ? Formatters.count(detail.stat.favorite)
-            : '收藏',
-        active: c.isFavorited,
-        onTap: _handleFavorite,
-      ),
-      _ActionItem(
-        icon: CupertinoIcons.clock,
-        label: '稍后再看',
-        onTap: _handleWatchLater,
-      ),
-      _ActionItem(
-        icon: dmEnabled
-            ? CupertinoIcons.captions_bubble_fill
-            : CupertinoIcons.captions_bubble,
-        label: '弹幕',
-        active: dmEnabled,
-        onTap: _openDanmakuComposer,
-        onLongPress: () {
-          SettingsStore.shared.update(() {
-            SettingsStore.shared.danmakuEnabled = !dmEnabled;
-          });
-        },
-      ),
-      _ActionItem(
-        icon: CupertinoIcons.list_bullet,
-        label: PlaybackQueue.shared.isEmpty
-            ? '队列'
-            : '队列(${PlaybackQueue.shared.length})',
-        onTap: _openQueueSheet,
-      ),
-      _ActionItem(
-        icon: CupertinoIcons.share,
-        label: '分享',
-        onTap: _handleShare,
-      ),
-    ];
-
-    return SizedBox(
-      height: 62,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (ctx, i) {
-          final item = items[i];
-          final color = item.active
-              ? accent
-              : (isDark ? Colors.white70 : Colors.black87);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: item.onTap,
-            onLongPress: item.onLongPress,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 62),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: item.active
-                    ? accent.withValues(alpha: 0.14)
-                    : (isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.05)),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+              // Meta line + 简介 ⌄ toggle
+              Row(
                 children: [
-                  Icon(item.icon, size: 20, color: color),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight:
-                          item.active ? FontWeight.w700 : FontWeight.w500,
-                      color: color,
+                  Expanded(
+                    child: Text(
+                      metaLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: metaColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
+                  if (hasDesc) ...[
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          setState(() => _descExpanded = !_descExpanded),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4, top: 2, bottom: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _descExpanded ? '收起' : '简介',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: metaColor,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              _descExpanded
+                                  ? CupertinoIcons.chevron_up
+                                  : CupertinoIcons.chevron_down,
+                              size: 10,
+                              color: metaColor,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
-            ),
-          );
-        },
-      ),
-    );
-  }
 
-  Widget _buildAiSummaryCard(
-    AISummary ai,
-    bool isDark,
-    Color accent,
-    Color metaColor,
-  ) {
-    return GlassContainer.card(
-      surfaceStyle: GlassSurfaceStyle.solid,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _aiExpanded = !_aiExpanded),
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.sparkles, size: 17, color: accent),
-                const SizedBox(width: 6),
-                Text(
-                  'AI 视频总结',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : Colors.black87,
+              // Expandable description card
+              if (_descExpanded && hasDesc) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: secondaryBg,
+                    borderRadius: BorderRadius.circular(AppMetrics.cardRadius),
+                    border: Border.all(
+                      color: hairlineColor,
+                      width: AppMetrics.hairline,
+                    ),
+                  ),
+                  child: SelectableText(
+                    descText,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: primaryText.withValues(alpha: 0.86),
+                    ),
                   ),
                 ),
-                const Spacer(),
-                if (ai.outlines.isNotEmpty)
-                  Icon(
-                    _aiExpanded
-                        ? CupertinoIcons.chevron_up
-                        : CupertinoIcons.chevron_down,
-                    size: 15,
-                    color: metaColor,
-                  ),
               ],
-            ),
-          ),
-          if (ai.summary.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              ai.summary,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: isDark ? Colors.white70 : Colors.black87,
-              ),
-            ),
-          ],
-          if (_aiExpanded && ai.outlines.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            ...ai.outlines.map((outline) {
-              return Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+
+              // Resume hint pill
+              if (!_resumeDismissed &&
+                  c.resumeHintSec != null &&
+                  c.resumeHintSec! > 3) ...[
+                const SizedBox(height: 12),
+                Row(
                   children: [
                     GestureDetector(
-                      onTap: () =>
-                          _controller.seek(Duration(seconds: outline.timestamp)),
+                      onTap: () {
+                        c.seek(Duration(seconds: c.resumeHintSec!));
+                        setState(() => _resumeDismissed = true);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(CupertinoIcons.clock,
+                                size: 13, color: Colors.white),
+                            const SizedBox(width: 5),
+                            Text(
+                              '续播至 ${Formatters.duration(c.resumeHintSec!)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => setState(() => _resumeDismissed = true),
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: secondaryBg,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: hairlineColor,
+                            width: AppMetrics.hairline,
+                          ),
+                        ),
+                        child: Icon(CupertinoIcons.xmark,
+                            size: 12, color: metaColor),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
+              // UP主 row (matches iOS Screenshot 4: 34dp avatar + name + solid accent pill)
+              if (c.bangumiContext == null && ownerName.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _openUserSpace,
+                        child: Row(
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: hairlineColor,
+                                  width: AppMetrics.hairline,
+                                ),
+                              ),
+                              child: BiliAvatar(url: ownerFace, size: 34),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                ownerName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: primaryText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: _handleFollow,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: c.isFollowing ? secondaryBg : accent,
+                          borderRadius: BorderRadius.circular(999),
+                          border: c.isFollowing
+                              ? Border.all(
+                                  color: hairlineColor,
+                                  width: AppMetrics.hairline,
+                                )
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              c.isFollowing
+                                  ? CupertinoIcons.checkmark
+                                  : CupertinoIcons.plus,
+                              size: 12,
+                              color: c.isFollowing ? metaColor : Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              c.isFollowing ? '已关注' : '关注',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: c.isFollowing ? metaColor : Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
+              // Horizontal capsule action strip (1:1 iOS Screenshot 4)
+              const SizedBox(height: 14),
+              _buildActionStrip(
+                isDark,
+                accent,
+                primaryText,
+                secondaryBg,
+                hairlineColor,
+                detail,
+              ),
+
+              // AI summary card (only when toggled on)
+              if (_showAiSummary) ...[
+                const SizedBox(height: 14),
+                _buildAiSummaryCard(
+                  c.aiSummary,
+                  c.isLoadingAiSummary,
+                  isDark,
+                  accent,
+                  secondaryBg,
+                  hairlineColor,
+                  metaColor,
+                ),
+              ],
+
+              // Bangumi episodes
+              if (c.bangumiContext != null &&
+                  c.bangumiContext!.episodes.length > 1) ...[
+                const SizedBox(height: 16),
+                _sectionHeader(
+                  '${c.bangumiContext!.seasonTitle} (${c.bangumiContext!.episodes.length}集)',
+                  isDark,
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: c.bangumiContext!.episodes.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, i) {
+                      final ep = c.bangumiContext!.episodes[i];
+                      final active = i == c.currentEpisodeIndex;
+                      return _selectionPill(
+                        label: ep.displayTitle,
+                        active: active,
+                        accent: accent,
+                        isDark: isDark,
+                        onTap: () => c.switchEpisode(i),
+                      );
+                    },
+                  ),
+                ),
+              ],
+
+              // Multi-page (分P)
+              if (detail != null && detail.pages.length > 1) ...[
+                const SizedBox(height: 16),
+                _sectionHeader('分P选集 (${detail.pages.length})', isDark),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: detail.pages.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, i) {
+                      final page = detail.pages[i];
+                      final active = i == c.currentPageIndex;
+                      return _selectionPill(
+                        label: 'P${page.page} ${page.part}',
+                        active: active,
+                        accent: accent,
+                        isDark: isDark,
+                        onTap: () => c.switchPage(i),
+                      );
+                    },
+                  ),
+                ),
+              ],
+
+              // UGC Season (合集)
+              if (detail?.ugcSeason != null &&
+                  detail!.ugcSeason!.episodes.length > 1) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _sectionHeader(
+                        '合集 · ${detail.ugcSeason!.title}',
+                        isDark,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        final eps = detail.ugcSeason!.episodes;
+                        final idx = eps
+                            .indexWhere((e) => e.bvid == detail.bvid)
+                            .clamp(0, eps.length - 1)
+                            .toInt();
+                        PlaybackQueue.shared.start(
+                          videos: eps.map((e) => e.toVideoCard()).toList(),
+                          title: detail.ugcSeason!.title,
+                          startIndex: idx,
+                        );
+                        TerebiToast.show(context, '已将合集加入播放队列',
+                            icon: CupertinoIcons.list_bullet);
+                      },
                       child: Text(
-                        '${Formatters.duration(outline.timestamp)}  ${outline.title}',
+                        '加入队列',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: accent,
                         ),
                       ),
                     ),
-                    ...outline.parts.map((p) {
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () =>
-                            _controller.seek(Duration(seconds: p.timestamp)),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4, left: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                Formatters.duration(p.timestamp),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: accent,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  p.content,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    height: 1.35,
-                                    color:
-                                        isDark ? Colors.white70 : Colors.black87,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
                   ],
                 ),
-              );
-            }),
-          ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: detail.ugcSeason!.episodes.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, i) {
+                      final ep = detail.ugcSeason!.episodes[i];
+                      final active = ep.bvid == detail.bvid;
+                      return _selectionPill(
+                        label: ep.title,
+                        active: active,
+                        accent: accent,
+                        isDark: isDark,
+                        onTap: () {
+                          if (!active) _openVideo(ep.toVideoCard());
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+
+              // Chapter pills (viewPoints)
+              if (c.viewPoints.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _sectionHeader('章节看点', isDark),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: c.viewPoints.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, i) {
+                      final vp = c.viewPoints[i];
+                      final curSec = c.position.inMilliseconds / 1000.0;
+                      final active = curSec >= vp.from && curSec < vp.to;
+                      return _selectionPill(
+                        label:
+                            '${Formatters.duration(vp.from.round())} ${vp.content}',
+                        active: active,
+                        accent: accent,
+                        isDark: isDark,
+                        onTap: () => c.seek(
+                            Duration(milliseconds: (vp.from * 1000).round())),
+                      );
+                    },
+                  ),
+                ),
+              ],
+
+              // Comment preview card with carousel dots & pinned comment (1:1 iOS Screenshot 4)
+              const SizedBox(height: 14),
+              _PlayerCommentPreviewCard(
+                comments: c.previewComments,
+                totalCount: c.commentTotal > 0
+                    ? c.commentTotal
+                    : (detail?.stat.reply ?? 0),
+                isLoading: c.commentsLoading,
+                accent: accent,
+                isDark: isDark,
+                secondaryBg: secondaryBg,
+                hairlineColor: hairlineColor,
+                onTap: _openCommentsSheet,
+              ),
+
+              // Related videos list (1:1 iOS Screenshot 4)
+              if (c.related.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  '相关推荐',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: primaryText,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...c.related.map(
+                  (rel) => RowVideoCard(
+                    card: rel,
+                    onTap: () => _openVideo(rel),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          // Soft top fade matching SwiftUI PlayerOverviewPane
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 12,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      overviewBg,
+                      overviewBg.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _metaStat(IconData icon, String text, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 12.5, color: color),
-        const SizedBox(width: 3),
-        Text(text, style: TextStyle(fontSize: 12, color: color)),
-      ],
+  Widget _buildActionStrip(
+    bool isDark,
+    Color accent,
+    Color primaryText,
+    Color secondaryBg,
+    Color hairlineColor,
+    VideoDetail? detail,
+  ) {
+    final c = _controller;
+    final likeCount = detail?.stat.like ?? 0;
+    final coinCount = detail?.stat.coin ?? 0;
+    final favCount = detail?.stat.favorite ?? 0;
+
+    final chips = <Widget>[
+      _actionChip(
+        iconWidget: Icon(
+          c.isLiked
+              ? CupertinoIcons.hand_thumbsup_fill
+              : CupertinoIcons.hand_thumbsup,
+          size: 15,
+          color: c.isLiked ? accent : primaryText,
+        ),
+        label: likeCount > 0 ? Formatters.count(likeCount) : '赞',
+        active: c.isLiked,
+        accent: accent,
+        primaryText: primaryText,
+        secondaryBg: secondaryBg,
+        hairlineColor: hairlineColor,
+        onTap: _handleLike,
+        onLongPress: _handleTriple,
+      ),
+      _actionChip(
+        iconWidget: _YenCoinIcon(
+          filled: c.coinCount > 0,
+          color: c.coinCount > 0 ? accent : primaryText,
+        ),
+        label: coinCount > 0
+            ? Formatters.count(coinCount)
+            : (c.coinCount > 0 ? '已投币' : '投币'),
+        active: c.coinCount > 0,
+        accent: accent,
+        primaryText: primaryText,
+        secondaryBg: secondaryBg,
+        hairlineColor: hairlineColor,
+        onTap: _handleCoin,
+      ),
+      _actionChip(
+        iconWidget: Icon(
+          c.isFavorited ? CupertinoIcons.star_fill : CupertinoIcons.star,
+          size: 15,
+          color: c.isFavorited ? accent : primaryText,
+        ),
+        label: favCount > 0
+            ? Formatters.count(favCount)
+            : (c.isFavorited ? '已收藏' : '收藏'),
+        active: c.isFavorited,
+        accent: accent,
+        primaryText: primaryText,
+        secondaryBg: secondaryBg,
+        hairlineColor: hairlineColor,
+        onTap: _handleFavorite,
+      ),
+      _actionChip(
+        iconWidget: Icon(
+          c.isInWatchLater
+              ? CupertinoIcons.checkmark_circle_fill
+              : CupertinoIcons.clock,
+          size: 15,
+          color: c.isInWatchLater ? accent : primaryText,
+        ),
+        label: c.isInWatchLater ? '已加入' : '稍后再看',
+        active: c.isInWatchLater,
+        accent: accent,
+        primaryText: primaryText,
+        secondaryBg: secondaryBg,
+        hairlineColor: hairlineColor,
+        onTap: _handleWatchLater,
+      ),
+      if (!PlaybackQueue.shared.isEmpty)
+        _actionChip(
+          iconWidget: Icon(
+            CupertinoIcons.list_bullet,
+            size: 15,
+            color: primaryText,
+          ),
+          label: '队列 ${PlaybackQueue.shared.length}',
+          active: false,
+          accent: accent,
+          primaryText: primaryText,
+          secondaryBg: secondaryBg,
+          hairlineColor: hairlineColor,
+          onTap: _openQueueSheet,
+        ),
+      _actionChip(
+        iconWidget: Icon(
+          CupertinoIcons.captions_bubble,
+          size: 15,
+          color: primaryText,
+        ),
+        label: '发弹幕',
+        active: false,
+        accent: accent,
+        primaryText: primaryText,
+        secondaryBg: secondaryBg,
+        hairlineColor: hairlineColor,
+        onTap: _openDanmakuComposer,
+      ),
+      if (detail?.owner.mid != null && detail!.owner.mid > 0)
+        _actionChip(
+          iconWidget: Icon(
+            CupertinoIcons.sparkles,
+            size: 15,
+            color: _showAiSummary ? accent : primaryText,
+          ),
+          label: 'AI 总结',
+          active: _showAiSummary,
+          accent: accent,
+          primaryText: primaryText,
+          secondaryBg: secondaryBg,
+          hairlineColor: hairlineColor,
+          onTap: () {
+            setState(() => _showAiSummary = !_showAiSummary);
+            if (_showAiSummary) {
+              unawaited(c.loadAiSummaryIfNeeded());
+            }
+          },
+        ),
+      _actionChip(
+        iconWidget: Icon(
+          CupertinoIcons.share,
+          size: 15,
+          color: primaryText,
+        ),
+        label: '分享',
+        active: false,
+        accent: accent,
+        primaryText: primaryText,
+        secondaryBg: secondaryBg,
+        hairlineColor: hairlineColor,
+        onTap: _handleShare,
+      ),
+    ];
+
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: chips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (ctx, i) => chips[i],
+      ),
+    );
+  }
+
+  Widget _actionChip({
+    required Widget iconWidget,
+    required String label,
+    required bool active,
+    required Color accent,
+    required Color primaryText,
+    required Color secondaryBg,
+    required Color hairlineColor,
+    required VoidCallback onTap,
+    VoidCallback? onLongPress,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? accent.withValues(alpha: 0.12) : secondaryBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active ? accent.withValues(alpha: 0.28) : hairlineColor,
+            width: AppMetrics.hairline,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            iconWidget,
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: active ? accent : primaryText,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAiSummaryCard(
+    AISummary? ai,
+    bool isLoading,
+    bool isDark,
+    Color accent,
+    Color secondaryBg,
+    Color hairlineColor,
+    Color metaColor,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: secondaryBg,
+        borderRadius: BorderRadius.circular(AppMetrics.cardRadius),
+        border: Border.all(color: hairlineColor, width: AppMetrics.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(CupertinoIcons.sparkles, size: 15, color: accent),
+              const SizedBox(width: 6),
+              Text(
+                'AI 视频总结',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
+              ),
+              const Spacer(),
+              if (ai != null && ai.outlines.isNotEmpty)
+                GestureDetector(
+                  onTap: () => setState(() => _aiExpanded = !_aiExpanded),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      _aiExpanded
+                          ? CupertinoIcons.chevron_up
+                          : CupertinoIcons.chevron_down,
+                      size: 14,
+                      color: metaColor,
+                    ),
+                  ),
+                ),
+              GestureDetector(
+                onTap: () => setState(() => _showAiSummary = false),
+                child: Icon(CupertinoIcons.xmark, size: 14, color: metaColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (isLoading)
+            Row(
+              children: [
+                const CupertinoActivityIndicator(radius: 8),
+                const SizedBox(width: 8),
+                Text('正在生成摘要…',
+                    style: TextStyle(fontSize: 12.5, color: metaColor)),
+              ],
+            )
+          else if (ai == null || (ai.summary.isEmpty && ai.outlines.isEmpty))
+            Text('当前视频暂未生成 AI 总结',
+                style: TextStyle(fontSize: 12.5, color: metaColor))
+          else ...[
+            if (ai.summary.isNotEmpty)
+              Text(
+                ai.summary,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: isDark ? Colors.white70 : Colors.black87,
+                ),
+              ),
+            if (_aiExpanded && ai.outlines.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              ...ai.outlines.map((outline) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GestureDetector(
+                        onTap: () => _controller
+                            .seek(Duration(seconds: outline.timestamp)),
+                        child: Text(
+                          '${Formatters.duration(outline.timestamp)}  ${outline.title}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                      ...outline.parts.map((p) {
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              _controller.seek(Duration(seconds: p.timestamp)),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4, left: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  Formatters.duration(p.timestamp),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: accent,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    p.content,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ],
+      ),
     );
   }
 
@@ -2151,7 +2676,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       text,
       style: TextStyle(
         fontSize: 15,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: isDark ? Colors.white : const Color(0xFF111114),
       ),
     );
@@ -2167,29 +2692,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 210),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        constraints: const BoxConstraints(maxWidth: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active
-              ? accent.withValues(alpha: 0.18)
+              ? accent
               : (isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : Colors.black.withValues(alpha: 0.05)),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: active ? accent : Colors.transparent,
-            width: 1.2,
-          ),
+                  ? const Color(0xFF2C2C2E)
+                  : const Color(0xFFE5E5EA)),
+          borderRadius: BorderRadius.circular(AppMetrics.compactRadius),
         ),
         child: Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            color: active ? accent : (isDark ? Colors.white : Colors.black87),
+            fontSize: 13,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active
+                ? Colors.white
+                : (isDark ? Colors.white : const Color(0xFF111114)),
           ),
         ),
       ),
@@ -2197,20 +2720,299 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 }
 
-class _ActionItem {
-  const _ActionItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.onLongPress,
-    this.active = false,
+class _YenCoinIcon extends StatelessWidget {
+  const _YenCoinIcon({required this.filled, required this.color});
+
+  final bool filled;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 15.5,
+      height: 15.5,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: filled ? color : Colors.transparent,
+        border: filled ? null : Border.all(color: color, width: 1.35),
+      ),
+      child: Text(
+        '¥',
+        style: TextStyle(
+          fontSize: 9.5,
+          height: 1.0,
+          fontWeight: FontWeight.w800,
+          color: filled ? Colors.white : color,
+        ),
+      ),
+    );
+  }
+}
+
+class _AmbientProgressBar extends StatelessWidget {
+  const _AmbientProgressBar({
+    required this.played,
+    required this.buffered,
+    required this.accent,
   });
 
-  final IconData icon;
-  final String label;
+  final double played;
+  final double buffered;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: Colors.white.withValues(alpha: 0.2)),
+        if (buffered > 0)
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: buffered,
+            child: ColoredBox(color: Colors.white.withValues(alpha: 0.34)),
+          ),
+        if (played > 0)
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: played,
+            child: ColoredBox(color: accent),
+          ),
+      ],
+    );
+  }
+}
+
+class _PlayerCommentPreviewCard extends StatefulWidget {
+  const _PlayerCommentPreviewCard({
+    required this.comments,
+    required this.totalCount,
+    required this.isLoading,
+    required this.accent,
+    required this.isDark,
+    required this.secondaryBg,
+    required this.hairlineColor,
+    required this.onTap,
+  });
+
+  final List<CommentItem> comments;
+  final int totalCount;
+  final bool isLoading;
+  final Color accent;
+  final bool isDark;
+  final Color secondaryBg;
+  final Color hairlineColor;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-  final bool active;
+
+  @override
+  State<_PlayerCommentPreviewCard> createState() =>
+      _PlayerCommentPreviewCardState();
+}
+
+class _PlayerCommentPreviewCardState extends State<_PlayerCommentPreviewCard> {
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _restartTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PlayerCommentPreviewCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.comments.length != widget.comments.length ||
+        (widget.comments.isNotEmpty &&
+            oldWidget.comments.isNotEmpty &&
+            oldWidget.comments.first.rpid != widget.comments.first.rpid)) {
+      _index = 0;
+      _restartTimer();
+    }
+  }
+
+  void _restartTimer() {
+    _timer?.cancel();
+    if (widget.comments.length <= 1) return;
+    _timer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
+      if (!mounted || widget.comments.length <= 1) return;
+      setState(() => _index = (_index + 1) % widget.comments.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryText =
+        widget.isDark ? Colors.white : const Color(0xFF111114);
+    final metaColor =
+        widget.isDark ? const Color(0x99EBEBF5) : const Color(0x993C3C43);
+    final faintColor =
+        widget.isDark ? Colors.white24 : Colors.black.withValues(alpha: 0.16);
+    final count = widget.comments.length;
+    final activeIdx = count > 0 ? _index % count : 0;
+    final current = count > 0 ? widget.comments[activeIdx] : null;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: widget.secondaryBg,
+          borderRadius: BorderRadius.circular(AppMetrics.cardRadius),
+          border: Border.all(
+            color: widget.hairlineColor,
+            width: AppMetrics.hairline,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '评论',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: primaryText,
+                  ),
+                ),
+                if (widget.totalCount > 0) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    Formatters.count(widget.totalCount),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: metaColor,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                if (count > 1) ...[
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(count, (i) {
+                      return Container(
+                        width: 4.5,
+                        height: 4.5,
+                        margin: const EdgeInsets.symmetric(horizontal: 1.8),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == activeIdx ? metaColor : faintColor,
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Icon(
+                  CupertinoIcons.chevron_right,
+                  size: 13,
+                  color: widget.isDark ? Colors.white38 : Colors.black38,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (current != null)
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                child: Row(
+                  key: ValueKey<int>(current.rpid),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: widget.hairlineColor,
+                          width: AppMetrics.hairline,
+                        ),
+                      ),
+                      child: BiliAvatar(url: current.avatarUrl, size: 24),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              if (current.isTop) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        widget.accent.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '置顶',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: widget.accent,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  current.uname,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: metaColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            current.message,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.32,
+                              color: primaryText.withValues(alpha: 0.88),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (widget.isLoading)
+              Text(
+                '加载评论中…',
+                style: TextStyle(fontSize: 12.5, color: metaColor),
+              )
+            else
+              Text(
+                '抢沙发，发一条友善的评论…',
+                style: TextStyle(fontSize: 12.5, color: metaColor),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ---- Progress Bar with High-Energy Curve & SponsorBlock Markers ----
@@ -2223,6 +3025,7 @@ class _VideoProgressBar extends StatefulWidget {
     required this.energyCurve,
     required this.sponsorSegments,
     this.height = 28,
+    this.minimalThumb = false,
     this.onSeekStart,
     required this.onSeekEnd,
   });
@@ -2233,6 +3036,7 @@ class _VideoProgressBar extends StatefulWidget {
   final List<double> energyCurve;
   final List<SponsorSegment> sponsorSegments;
   final double height;
+  final bool minimalThumb;
   final VoidCallback? onSeekStart;
   final void Function(Duration) onSeekEnd;
 
@@ -2300,7 +3104,8 @@ class _VideoProgressBarState extends State<_VideoProgressBar> {
                 durationSec: widget.duration.inMilliseconds / 1000.0,
                 energyCurve: widget.energyCurve,
                 sponsorSegments: widget.sponsorSegments,
-                accent: accent,
+                accent: widget.minimalThumb ? Colors.white : accent,
+                minimalThumb: widget.minimalThumb,
                 dragging: _scrubFraction != null,
               ),
             ),
@@ -2319,6 +3124,7 @@ class _ProgressBarPainter extends CustomPainter {
     required this.energyCurve,
     required this.sponsorSegments,
     required this.accent,
+    this.minimalThumb = false,
     required this.dragging,
   });
 
@@ -2328,6 +3134,7 @@ class _ProgressBarPainter extends CustomPainter {
   final List<double> energyCurve;
   final List<SponsorSegment> sponsorSegments;
   final Color accent;
+  final bool minimalThumb;
   final bool dragging;
 
   Color _sponsorColor(String category) {
@@ -2346,8 +3153,8 @@ class _ProgressBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final trackY = size.height * 0.66;
-    final trackHeight = dragging ? 4.5 : 3.2;
+    final trackY = minimalThumb ? size.height * 0.5 : size.height * 0.66;
+    final trackHeight = dragging ? 4.5 : (minimalThumb ? 2.6 : 3.2);
     final trackRect = Rect.fromLTWH(0, trackY - trackHeight / 2, size.width, trackHeight);
 
     // High-energy curve above track
@@ -2424,13 +3231,15 @@ class _ProgressBarPainter extends CustomPainter {
       );
     }
 
-    // Thumb
-    final thumbX = (size.width * played).clamp(0.0, size.width).toDouble();
-    canvas.drawCircle(
-      Offset(thumbX, trackY),
-      dragging ? 7.5 : 5.5,
-      Paint()..color = Colors.white,
-    );
+    // Thumb (hidden in portrait idle state matching iOS .sliderThumbVisibility(.hidden))
+    if (!minimalThumb || dragging) {
+      final thumbX = (size.width * played).clamp(0.0, size.width).toDouble();
+      canvas.drawCircle(
+        Offset(thumbX, trackY),
+        dragging ? 7.0 : 5.5,
+        Paint()..color = Colors.white,
+      );
+    }
   }
 
   @override
@@ -2438,6 +3247,7 @@ class _ProgressBarPainter extends CustomPainter {
     return old.played != played ||
         old.buffered != buffered ||
         old.dragging != dragging ||
+        old.minimalThumb != minimalThumb ||
         old.energyCurve.length != energyCurve.length ||
         old.sponsorSegments.length != sponsorSegments.length ||
         old.accent != accent;

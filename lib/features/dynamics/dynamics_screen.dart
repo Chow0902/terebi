@@ -252,11 +252,20 @@ class _DynamicsScreenState extends State<DynamicsScreen> {
     final loggedIn = AuthStore.shared.isLoggedIn;
     final filterCommerce = SettingsStore.shared.filterCommerce;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GlassScaffold(
       background: AppMetrics.buildBackground(context),
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
       edgeFade: true,
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('动态'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: widget.scrollController,
         actions: [
           if (loggedIn) ...[

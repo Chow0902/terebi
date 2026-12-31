@@ -49,10 +49,14 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = Theme.of(context).colorScheme.primary;
     return GlassScaffold(
       background: AppMetrics.buildBackground(context),
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
       edgeFade: true,
+      topEdgeFade: false,
       bottomBar: GlassTabBar.minimizable(
         selectedIndex: _selectedTab,
         onTabSelected: (index) => setState(() => _selectedTab = index),

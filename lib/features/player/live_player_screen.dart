@@ -648,34 +648,44 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topPad = MediaQuery.paddingOf(context).top;
 
-    return PopScope(
-      canPop: !_isFullscreen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _isFullscreen) {
-          _setFullscreen(false);
-        }
-      },
-      child: GlassScaffold(
-        background: _isFullscreen
-            ? const ColoredBox(color: Colors.black)
-            : AppMetrics.buildBackground(context),
-        body: _isFullscreen
-            ? _buildPlayerStage(isFullscreen: true)
-            : Column(
-                children: [
-                  Container(
-                    color: Colors.black,
-                    padding: EdgeInsets.only(top: topPad),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: _buildPlayerStage(isFullscreen: false),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness:
+            (_isFullscreen || isDark) ? Brightness.light : Brightness.dark,
+      ),
+      child: PopScope(
+        canPop: !_isFullscreen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _isFullscreen) {
+            _setFullscreen(false);
+          }
+        },
+        child: GlassScaffold(
+          background: _isFullscreen
+              ? const ColoredBox(color: Colors.black)
+              : AppMetrics.buildBackground(context),
+          body: _isFullscreen
+              ? _buildPlayerStage(isFullscreen: true)
+              : Column(
+                  children: [
+                    Container(
+                      color: Colors.black,
+                      padding: EdgeInsets.only(top: topPad),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: _buildPlayerStage(isFullscreen: false),
+                      ),
                     ),
-                  ),
-                  _buildAnchorHeader(isDark),
-                  Expanded(child: _buildChatArea(isDark)),
-                  _buildSendBar(isDark),
-                ],
-              ),
+                    _buildAnchorHeader(isDark),
+                    Expanded(child: _buildChatArea(isDark)),
+                    _buildSendBar(isDark),
+                  ],
+                ),
+        ),
       ),
     );
   }

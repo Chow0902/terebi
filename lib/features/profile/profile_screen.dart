@@ -138,9 +138,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isWideTiles = MediaQuery.sizeOf(context).width >= 540;
 
     return GlassScaffold(
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
       edgeFade: false,
+      topEdgeFade: true,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('我的'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: widget.scrollController,
         actions: [
           Stack(

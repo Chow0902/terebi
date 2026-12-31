@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 class AppMetrics {
   AppMetrics._();
@@ -49,7 +49,7 @@ class AppMetrics {
   }
 
   static Widget buildBackground(BuildContext context) {
-    final isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (isDark) {
       return const DecoratedBox(
         decoration: BoxDecoration(

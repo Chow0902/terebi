@@ -253,11 +253,22 @@ class RowVideoCard extends StatelessWidget {
           children: [
             SizedBox(
               width: 148,
-              child: VideoCover(
-                coverUrl: card.coverUrl,
-                duration: card.duration,
-                rank: rank,
-                borderRadius: 10,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: AppMetrics.hairline,
+                  ),
+                ),
+                child: VideoCover(
+                  coverUrl: card.coverUrl,
+                  duration: card.duration,
+                  rank: rank,
+                  borderRadius: 10,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -272,7 +283,7 @@ class RowVideoCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 14.5,
                         height: 1.28,
                         fontWeight: FontWeight.w500,
                         color: isDark ? Colors.white : const Color(0xFF111114),
@@ -286,22 +297,34 @@ class RowVideoCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: metaColor),
                       ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Row(
                       children: [
-                        Icon(CupertinoIcons.play_rectangle, size: 12, color: metaColor),
+                        Icon(CupertinoIcons.play_fill,
+                            size: 11, color: metaColor),
                         const SizedBox(width: 3),
                         Text(
                           Formatters.count(card.views),
-                          style: TextStyle(fontSize: 11.5, color: metaColor),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: metaColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Icon(CupertinoIcons.text_bubble, size: 12, color: metaColor),
-                        const SizedBox(width: 3),
-                        Text(
-                          Formatters.count(card.danmakus),
-                          style: TextStyle(fontSize: 11.5, color: metaColor),
-                        ),
+                        if (card.danmakus > 0) ...[
+                          const SizedBox(width: 10),
+                          Icon(CupertinoIcons.captions_bubble,
+                              size: 11.5, color: metaColor),
+                          const SizedBox(width: 3),
+                          Text(
+                            Formatters.count(card.danmakus),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: metaColor,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
                         const Spacer(),
                         if (onMenuTap != null)
                           GestureDetector(

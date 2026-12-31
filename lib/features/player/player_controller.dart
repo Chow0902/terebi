@@ -9,6 +9,7 @@ import '../../core/models/video_models.dart';
 import '../../core/network/bili_api_feed.dart';
 import '../../core/network/bili_api_interactions.dart';
 import '../../core/network/bili_api_media.dart';
+import '../../core/network/bili_api_social.dart';
 import '../../core/network/bili_http.dart';
 import '../../core/storage/history_store.dart';
 import '../../core/storage/settings_store.dart';
@@ -67,7 +68,14 @@ class TerebiPlayerController extends ChangeNotifier {
   bool _isLiked = false;
   int _coinCount = 0;
   bool _isFavorited = false;
+  bool _isInWatchLater = false;
   String? _onlineCount;
+  double _videoAspectRatio = 16 / 9;
+
+  List<CommentItem> _previewComments = const [];
+  int _commentTotal = 0;
+  bool _commentsLoading = false;
+  bool _isLoadingAiSummary = false;
 
   List<DanmakuItem> _danmakuItems = const [];
   final Set<int> _loadedDanmakuSegments = {};
@@ -116,7 +124,13 @@ class TerebiPlayerController extends ChangeNotifier {
   bool get isLiked => _isLiked;
   int get coinCount => _coinCount;
   bool get isFavorited => _isFavorited;
+  bool get isInWatchLater => _isInWatchLater;
   String? get onlineCount => _onlineCount;
+  double get videoAspectRatio => _videoAspectRatio;
+  List<CommentItem> get previewComments => _previewComments;
+  int get commentTotal => _commentTotal;
+  bool get commentsLoading => _commentsLoading;
+  bool get isLoadingAiSummary => _isLoadingAiSummary;
   List<DanmakuItem> get danmakuItems => _danmakuItems;
   List<SubtitleTrack> get subtitles => _subtitles;
   int? get selectedSubtitleIndex => _selectedSubtitleIndex;
@@ -225,6 +239,19 @@ class TerebiPlayerController extends ChangeNotifier {
         _fallbackToProgressive(_loadGen, startAt: _openStartPos > Duration.zero ? _openStartPos : _position);
       }
     }));
+
+    _subs.add(player.stream.videoParams.listen((params) {
+      if (_disposed) return;
+      final w = params.dw ?? params.w ?? 0;
+      final h = params.dh ?? params.h ?? 0;
+      if (w > 0 && h > 0) {
+        final ratio = (w / h).clamp(0.45, 2.4).toDouble();
+        if ((ratio - _videoAspectRatio).abs() > 0.02) {
+          _videoAspectRatio = ratio;
+          _notify();
+        }
+      }
+    }));
   }
 
   Future<void> _ensureNativeHeaders() async {
@@ -262,6 +289,12 @@ class TerebiPlayerController extends ChangeNotifier {
     _isLiked = false;
     _coinCount = 0;
     _isFavorited = false;
+    _isInWatchLater = false;
+    _videoAspectRatio = 16 / 9;
+    _previewComments = const [];
+    _commentTotal = 0;
+    _commentsLoading = true;
+    _isLoadingAiSummary = false;
     _position = Duration.zero;
     _duration = Duration.zero;
     _buffered = Duration.zero;
@@ -652,7 +685,6 @@ class TerebiPlayerController extends ChangeNotifier {
     unawaited(_fetchDanmakuSegment(gen: gen, aid: aid, cid: cid, segmentIndex: 1));
 
     final bvid = _card.bvid;
-    final upMid = _detail?.owner.mid ?? _card.ownerMid ?? 0;
 
     final futures = <Future<void>>[
       if (bvid.isNotEmpty)
@@ -681,12 +713,30 @@ class TerebiPlayerController extends ChangeNotifier {
           _onlineCount = count;
           _notify();
         }).catchError((_) {}),
-      if (bvid.isNotEmpty && upMid > 0)
-        BiliApiMedia.aiSummary(bvid: bvid, cid: cid, upMid: upMid).then((s) {
+      if (aid > 0)
+        BiliApiSocial.comments(oid: aid, type: 1, sort: 2).then((res) {
           if (_disposed || gen != _loadGen) return;
-          _aiSummary = s;
+          final merged = <CommentItem>[];
+          final seen = <int>{};
+          if (res.topComment != null && seen.add(res.topComment!.rpid)) {
+            merged.add(res.topComment!);
+          }
+          for (final item in res.items) {
+            if (seen.add(item.rpid)) {
+              merged.add(item);
+              if (merged.length >= 6) break;
+            }
+          }
+          _previewComments = merged;
+          _commentTotal =
+              res.totalCount > 0 ? res.totalCount : (_detail?.stat.reply ?? 0);
+          _commentsLoading = false;
           _notify();
-        }).catchError((_) {}),
+        }).catchError((_) {
+          if (_disposed || gen != _loadGen) return;
+          _commentsLoading = false;
+          _notify();
+        }),
       BiliApiMedia.highEnergyCurve(cid).then((curve) {
         if (_disposed || gen != _loadGen) return;
         _energyCurve = curve;
@@ -1082,9 +1132,52 @@ class TerebiPlayerController extends ChangeNotifier {
     }
     try {
       await BiliApiInteractions.addWatchLater(_card.bvid);
+      _isInWatchLater = true;
       _emitToast('已添加到稍后再看');
     } catch (e) {
       _emitToast('添加失败：$e');
+    }
+  }
+
+  Future<void> toggleWatchLater() async {
+    if (!AuthStore.shared.isLoggedIn) {
+      _emitToast('请先登录');
+      return;
+    }
+    if (_isInWatchLater) {
+      final aid = _activeAid;
+      if (aid <= 0) return;
+      try {
+        await BiliApiInteractions.removeWatchLater(aid);
+        _isInWatchLater = false;
+        _emitToast('已从稍后再看移除');
+      } catch (e) {
+        _emitToast('操作失败：$e');
+      }
+    } else {
+      await addToWatchLater();
+    }
+  }
+
+  Future<void> loadAiSummaryIfNeeded() async {
+    if (_aiSummary != null || _isLoadingAiSummary) return;
+    final bvid = _card.bvid;
+    final cid = _activeCid;
+    final upMid = _detail?.owner.mid ?? _card.ownerMid ?? 0;
+    if (bvid.isEmpty || cid <= 0 || upMid <= 0) return;
+    final gen = _loadGen;
+    _isLoadingAiSummary = true;
+    _notify();
+    try {
+      final s = await BiliApiMedia.aiSummary(bvid: bvid, cid: cid, upMid: upMid);
+      if (_disposed || gen != _loadGen) return;
+      _aiSummary = s;
+    } catch (_) {
+    } finally {
+      if (!_disposed && gen == _loadGen) {
+        _isLoadingAiSummary = false;
+        _notify();
+      }
     }
   }
 

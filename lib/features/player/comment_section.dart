@@ -301,10 +301,17 @@ class _CommentSectionState extends State<CommentSection> {
   }
 
   void _openSubRepliesSheet(CommentItem rootComment) {
-    GlassModalSheet.show<void>(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
       context: context,
-      detents: const {GlassSheetDetent.fitted},
-      surfaceStyle: GlassSurfaceStyle.solid,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor:
+          isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => _SubRepliesSheet(
         oid: widget.oid,
         type: widget.type,

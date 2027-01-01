@@ -45,6 +45,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   static const MethodChannel _pipChannel =
       MethodChannel('com.terebi.android/pip');
 
+  final GlobalKey _playerStageKey = GlobalKey();
   late final TerebiPlayerController _controller;
 
   bool _isFullscreen = false;
@@ -838,16 +839,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     final sheetHeight = MediaQuery.sizeOf(context).height * 0.78;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    GlassModalSheet.show<void>(
+    showModalBottomSheet<void>(
       context: context,
-      detents: const {GlassSheetDetent.fitted},
-      surfaceStyle: GlassSurfaceStyle.solid,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor:
+          isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => SizedBox(
         height: sheetHeight,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
               child: Row(
                 children: [
                   Text(
@@ -989,6 +996,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final topPad = MediaQuery.paddingOf(context).top;
 
     return LayoutBuilder(
+      key: _playerStageKey,
       builder: (ctx, constraints) {
         final stageWidth = constraints.maxWidth;
         final effectiveFit = _isVideoFilled ? BoxFit.cover : BoxFit.contain;
@@ -1006,10 +1014,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 fill: Colors.black,
               ),
 
-              // Danmaku layer (offset in fullscreen so it doesn't collide with title bar)
+              // Danmaku layer bounded safely inside viewport
               if (settings.danmakuEnabled && !inPip)
                 Positioned.fill(
-                  top: isFullscreen ? 46 : 0,
+                  top: isFullscreen ? 8 : 0,
+                  left: isFullscreen
+                      ? math.min(MediaQuery.paddingOf(context).left, 24.0)
+                      : 0,
+                  right: isFullscreen
+                      ? math.min(MediaQuery.paddingOf(context).right, 24.0)
+                      : 0,
                   child: IgnorePointer(
                     child: DanmakuCanvas(
                       items: c.danmakuItems,

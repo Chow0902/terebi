@@ -68,7 +68,7 @@ class SettingsStore extends ChangeNotifier {
   double danmakuOpacity = 0.88;
   double danmakuFontScale = 1.0;
   double danmakuSpeed = 1.0;
-  double danmakuArea = 0.75;
+  double danmakuArea = 0.50;
   String danmakuStrokeStyle = 'outline'; // outline | heavy | shadow | none
   String danmakuFontWeight = 'semibold'; // regular | medium | semibold | bold
   String danmakuLineSpacing = 'standard'; // compact | standard | relaxed
@@ -106,7 +106,7 @@ class SettingsStore extends ChangeNotifier {
     danmakuOpacity = (p.getDouble('danmaku.opacity') ?? 0.88).clamp(0.1, 1.0);
     danmakuFontScale = (p.getDouble('danmaku.fontScale') ?? 1.0).clamp(0.6, 1.6);
     danmakuSpeed = (p.getDouble('danmaku.speed') ?? 1.0).clamp(0.5, 2.0);
-    danmakuArea = (p.getDouble('danmaku.area') ?? 0.75).clamp(0.25, 1.0);
+    danmakuArea = (p.getDouble('danmaku.area') ?? 0.50).clamp(0.25, 1.0);
     danmakuStrokeStyle = p.getString('danmaku.strokeStyle') ?? 'outline';
     danmakuFontWeight = p.getString('danmaku.fontWeight') ?? 'semibold';
     danmakuLineSpacing = p.getString('danmaku.lineSpacing') ?? 'standard';

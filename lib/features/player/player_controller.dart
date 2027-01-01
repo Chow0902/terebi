@@ -233,10 +233,13 @@ class TerebiPlayerController extends ChangeNotifier {
     _subs.add(player.stream.error.listen((err) {
       if (_disposed || err.trim().isEmpty) return;
       final nearOpen = DateTime.now().difference(_lastOpenAt) <
-              const Duration(seconds: 8) ||
-          (_position - _openStartPos).abs() < const Duration(seconds: 2);
+              const Duration(seconds: 8) &&
+          _position < _openStartPos + const Duration(seconds: 2);
       if (_usingDash && !_didFallbackToDurl && nearOpen) {
-        _fallbackToProgressive(_loadGen, startAt: _openStartPos > Duration.zero ? _openStartPos : _position);
+        _fallbackToProgressive(
+          _loadGen,
+          startAt: _openStartPos > Duration.zero ? _openStartPos : _position,
+        );
       }
     }));
 
@@ -260,6 +263,17 @@ class TerebiPlayerController extends ChangeNotifier {
       try {
         await platform.setProperty('referrer', BiliHeaders.referer);
         await platform.setProperty('user-agent', BiliHeaders.userAgent);
+        await platform.setProperty(
+            'http-header-fields', 'Origin: ${BiliHeaders.origin}');
+        await platform.setProperty('cache', 'yes');
+        await platform.setProperty('demuxer-max-bytes', '67108864');
+        await platform.setProperty('demuxer-max-back-bytes', '33554432');
+        await platform.setProperty(
+          'demuxer-lavf-o',
+          'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5',
+        );
+        await platform.setProperty('video-sync', 'audio');
+        await platform.setProperty('hr-seek', 'no');
       } catch (_) {}
     }
   }
@@ -548,13 +562,14 @@ class TerebiPlayerController extends ChangeNotifier {
       _usingDash = true;
       try {
         await _ensureNativeHeaders();
+        // Open paused first so external DASH audio attaches cleanly before playback starts.
         await player.open(
           Media(
             videoUrl,
             httpHeaders: BiliHeaders.mediaHeaders,
             start: startAt > Duration.zero ? startAt : null,
           ),
-          play: true,
+          play: false,
         );
         if (_disposed || gen != _loadGen) return;
         if (audioUrl != null && audioUrl.isNotEmpty) {
@@ -562,7 +577,11 @@ class TerebiPlayerController extends ChangeNotifier {
             AudioTrack.uri(audioUrl, title: 'audio', language: 'zh'),
           );
         }
+        if (startAt > Duration.zero) {
+          await player.seek(startAt);
+        }
         await player.setRate(_playbackRate);
+        await player.play();
         if (fetched.isPreview) {
           _emitToast('当前为试看片段');
         }

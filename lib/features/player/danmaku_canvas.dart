@@ -376,14 +376,21 @@ class _DanmakuPlanner {
     final opacity = settings.danmakuOpacity.clamp(0.1, 1.0);
     final baseFontSize = (compact ? 13.5 : 18.0) * settings.danmakuFontScale;
     final lineHeight = baseFontSize + settings.danmakuLineExtraSpacing;
-    final topPad = compact ? 4.0 : 8.0;
-    final bottomReserve = (settings.danmakuPreventSubtitleOverlap && hasSubtitle)
-        ? (compact ? 40.0 : 58.0)
-        : 6.0;
+    final topPad = compact ? 4.0 : 10.0;
+    final bottomReserve = compact
+        ? ((settings.danmakuPreventSubtitleOverlap && hasSubtitle) ? 40.0 : 6.0)
+        : ((settings.danmakuPreventSubtitleOverlap && hasSubtitle)
+            ? 68.0
+            : 48.0);
     final availableH = math.max(lineHeight, size.height - topPad - bottomReserve);
     final areaH = availableH * settings.danmakuArea.clamp(0.25, 1.0);
     final maxLanes = math.max(1, (areaH / lineHeight).floor());
-    final maxFixedBottomLanes = math.max(1, math.min(maxLanes, (availableH / lineHeight).floor()));
+    final maxFixedTopLanes = compact
+        ? math.max(1, math.min(2, maxLanes))
+        : math.max(1, math.min(4, (maxLanes * 0.45).ceil()));
+    final maxFixedBottomLanes = compact
+        ? math.max(1, math.min(2, maxLanes))
+        : math.max(1, math.min(3, (maxLanes * 0.35).ceil()));
     final speedFactor = settings.danmakuSpeed.clamp(0.5, 2.0);
     final rateMultiplier =
         settings.danmakuFollowPlaybackRate ? 1.0 : playbackRate.clamp(0.25, 4.0);
@@ -437,6 +444,9 @@ class _DanmakuPlanner {
       // Skip items that have already exited before current timeSec.
       if (startSec + durationSec < timeSec) continue;
 
+      final laneLimit = bucket == 4
+          ? maxFixedBottomLanes
+          : (bucket == 5 ? maxFixedTopLanes : maxLanes);
       final lane = _assignLane(
         bucket: bucket,
         startSec: startSec,
@@ -444,7 +454,7 @@ class _DanmakuPlanner {
         textWidth: width,
         screenWidth: size.width,
         gap: gap,
-        maxLanes: bucket == 4 ? maxFixedBottomLanes : maxLanes,
+        maxLanes: laneLimit,
         preventOverlap: settings.danmakuPreventOverlap,
         forceShow: item.isSelf,
       );
@@ -573,7 +583,7 @@ class _DanmakuPlanner {
   }
 
   double _estimateWidth(String text, double fontSize, FontWeight weight) {
-    final key = '${fontSize.toStringAsFixed(1)}|${weight.index}|$text';
+    final key = '${fontSize.toStringAsFixed(1)}|${weight.value}|$text';
     final cached = _widthCache[key];
     if (cached != null) return cached;
 
@@ -725,10 +735,12 @@ class _DanmakuPainter extends CustomPainter {
 
     final baseFontSize = (compact ? 13.5 : 18.0) * settings.danmakuFontScale;
     final lineHeight = baseFontSize + settings.danmakuLineExtraSpacing;
-    final topPad = compact ? 4.0 : 8.0;
-    final bottomReserve = (settings.danmakuPreventSubtitleOverlap && hasSubtitle)
-        ? (compact ? 40.0 : 58.0)
-        : 6.0;
+    final topPad = compact ? 4.0 : 10.0;
+    final bottomReserve = compact
+        ? ((settings.danmakuPreventSubtitleOverlap && hasSubtitle) ? 40.0 : 6.0)
+        : ((settings.danmakuPreventSubtitleOverlap && hasSubtitle)
+            ? 68.0
+            : 48.0);
 
     final selfBgPaint = Paint()
       ..color = Colors.black.withValues(alpha: 0.28 * settings.danmakuOpacity);
@@ -765,6 +777,7 @@ class _DanmakuPainter extends CustomPainter {
       }
 
       final dy = y + (lineHeight - entry.height) * 0.5;
+      if (dy < 0 || dy + entry.height > size.height - 2) continue;
       final offset = Offset(x, dy);
 
       if (entry.source.item.isSelf) {

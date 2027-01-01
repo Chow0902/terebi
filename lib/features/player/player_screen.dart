@@ -1017,7 +1017,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               // Danmaku layer bounded safely inside viewport
               if (settings.danmakuEnabled && !inPip)
                 Positioned.fill(
-                  top: isFullscreen ? 8 : 0,
+                  top: 0,
                   left: isFullscreen
                       ? math.min(MediaQuery.paddingOf(context).left, 24.0)
                       : 0,

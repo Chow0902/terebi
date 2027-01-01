@@ -376,7 +376,7 @@ class _DanmakuPlanner {
     final opacity = settings.danmakuOpacity.clamp(0.1, 1.0);
     final baseFontSize = (compact ? 13.5 : 18.0) * settings.danmakuFontScale;
     final lineHeight = baseFontSize + settings.danmakuLineExtraSpacing;
-    final topPad = compact ? 4.0 : 10.0;
+    final topPad = 2.5;
     final bottomReserve = compact
         ? ((settings.danmakuPreventSubtitleOverlap && hasSubtitle) ? 40.0 : 6.0)
         : ((settings.danmakuPreventSubtitleOverlap && hasSubtitle)
@@ -735,7 +735,7 @@ class _DanmakuPainter extends CustomPainter {
 
     final baseFontSize = (compact ? 13.5 : 18.0) * settings.danmakuFontScale;
     final lineHeight = baseFontSize + settings.danmakuLineExtraSpacing;
-    final topPad = compact ? 4.0 : 10.0;
+    final topPad = 2.5;
     final bottomReserve = compact
         ? ((settings.danmakuPreventSubtitleOverlap && hasSubtitle) ? 40.0 : 6.0)
         : ((settings.danmakuPreventSubtitleOverlap && hasSubtitle)
@@ -776,7 +776,7 @@ class _DanmakuPainter extends CustomPainter {
           break;
       }
 
-      final dy = y + (lineHeight - entry.height) * 0.5;
+      final dy = y;
       if (dy < 0 || dy + entry.height > size.height - 2) continue;
       final offset = Offset(x, dy);
 

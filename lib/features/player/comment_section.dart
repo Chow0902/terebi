@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../../app/app_motion.dart';
 import '../../components/bili_image.dart';
 import '../../components/feedback.dart';
 import '../../components/login_sheet.dart';
@@ -396,13 +397,35 @@ class _CommentSectionState extends State<CommentSection> {
               child: Center(
                 child: _loadingMore
                     ? const CupertinoActivityIndicator(radius: 10)
-                    : GlassButton.custom(
-                        style: GlassButtonStyle.clear,
-                        height: 36,
+                    : TerebiPressable(
+                        scale: 0.96,
                         onTap: _loadMore,
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Text('加载更多评论', style: TextStyle(fontSize: 13)),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.07)
+                                : Colors.black.withValues(alpha: 0.045),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : Colors.black.withValues(alpha: 0.10),
+                              width: 0.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '加载更多评论',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.9)
+                                  : const Color(0xFF111114),
+                            ),
+                          ),
                         ),
                       ),
               ),
@@ -568,26 +591,78 @@ class _CommentInputBar extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: GlassTextField(
-                  controller: controller,
-                  placeholder: placeholderOverride ??
-                      (replyTarget != null
-                          ? '回复 @${replyTarget!.uname}…'
-                          : '发一条友善的评论…'),
-                  maxLines: 1,
-                  onSubmitted: (_) => onSend(),
+                child: Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.07)
+                        : Colors.black.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : Colors.black.withValues(alpha: 0.10),
+                      width: 0.5,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: TextField(
+                    controller: controller,
+                    maxLines: 1,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => onSend(),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.white : const Color(0xFF111114),
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 9,
+                      ),
+                      hintText: placeholderOverride ??
+                          (replyTarget != null
+                              ? '回复 @${replyTarget!.uname}…'
+                              : '发一条友善的评论…'),
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.42)
+                            : Colors.black.withValues(alpha: 0.38),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
-              GlassIconButton(
-                icon: Icon(
-                  sending
-                      ? CupertinoIcons.hourglass
-                      : CupertinoIcons.paperplane_fill,
-                  size: 18,
+              TerebiPressable(
+                scale: 0.92,
+                onTap: onSend,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: isDark ? 0.78 : 0.90),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.30),
+                      width: 0.5,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    sending
+                        ? CupertinoIcons.hourglass
+                        : CupertinoIcons.paperplane_fill,
+                    size: 17,
+                    color: Colors.white,
+                  ),
                 ),
-                style: GlassButtonStyle.prominent,
-                onPressed: onSend,
               ),
             ],
           ),
@@ -1221,9 +1296,31 @@ class _SubRepliesSheetState extends State<_SubRepliesSheet> {
                   ),
                 ),
                 const Spacer(),
-                GlassIconButton(
-                  icon: const Icon(CupertinoIcons.xmark, size: 16),
-                  onPressed: () => Navigator.of(context).pop(),
+                TerebiPressable(
+                  scale: 0.92,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.05),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : Colors.black.withValues(alpha: 0.10),
+                        width: 0.5,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      CupertinoIcons.xmark,
+                      size: 15,
+                      color: isDark ? Colors.white70 : Colors.black87,
+                    ),
+                  ),
                 ),
               ],
             ),

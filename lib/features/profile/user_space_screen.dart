@@ -300,12 +300,21 @@ class _UserSpaceScreenState extends State<UserSpaceScreen> {
 
     return GlassScaffold(
       background: _buildBackground(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: Text(_info?.name.isNotEmpty == true ? _info!.name : '用户空间'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
@@ -560,37 +569,75 @@ class _UserSpaceScreenState extends State<UserSpaceScreen> {
                   children: [
                     Expanded(
                       child: GlassButton.custom(
+                        shape: AppMetrics.capsuleShape,
+                        surfaceStyle: GlassSurfaceStyle.glass,
                         style: _isFollowing
                             ? GlassButtonStyle.clear
                             : GlassButtonStyle.prominent,
+                        tintColor: _isFollowing
+                            ? null
+                            : accent.withValues(alpha: isDark ? 0.56 : 0.78),
+                        settings: _isFollowing
+                            ? AppMetrics.clearGlassSettings(isDark)
+                            : AppMetrics.tintedGlassSettings(accent, isDark),
                         height: 40,
                         onTap: _toggleFollow,
-                        child: Text(_isFollowing ? '已关注' : '关注'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    GlassButton.custom(
-                      style: GlassButtonStyle.clear,
-                      height: 40,
-                      onTap: _toggleBlock,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Text(
-                          isBlocked ? '已拉黑' : '拉黑',
+                          _isFollowing ? '已关注' : '关注',
                           style: TextStyle(
-                            color: isBlocked ? const Color(0xFFFF453A) : null,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: _isFollowing
+                                ? (isDark ? Colors.white : const Color(0xFF111114))
+                                : Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     GlassButton.custom(
+                      shape: AppMetrics.capsuleShape,
+                      surfaceStyle: GlassSurfaceStyle.glass,
                       style: GlassButtonStyle.clear,
+                      settings: AppMetrics.clearGlassSettings(isDark),
+                      height: 40,
+                      onTap: _toggleBlock,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          isBlocked ? '已拉黑' : '拉黑',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: isBlocked
+                                ? const Color(0xFFFF453A)
+                                : (isDark
+                                    ? Colors.white.withValues(alpha: 0.92)
+                                    : const Color(0xFF111114)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    GlassButton.custom(
+                      shape: AppMetrics.capsuleShape,
+                      surfaceStyle: GlassSurfaceStyle.glass,
+                      style: GlassButtonStyle.clear,
+                      settings: AppMetrics.clearGlassSettings(isDark),
                       height: 40,
                       onTap: _toggleLocalMute,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Text(isMuted ? '已屏蔽' : '屏蔽'),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          isMuted ? '已屏蔽' : '屏蔽',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.92)
+                                : const Color(0xFF111114),
+                          ),
+                        ),
                       ),
                     ),
                   ],

@@ -159,12 +159,21 @@ class _FollowingScreenState extends State<FollowingScreen> {
 
     return GlassScaffold(
       background: _buildBackground(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: Text(_tab == 0 ? '我的关注' : '我的粉丝'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),

@@ -1189,6 +1189,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                         const SizedBox(height: 12),
                         GlassButton.custom(
+                          shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                           style: GlassButtonStyle.prominent,
                           height: 36,
                           onTap: c.load,
@@ -3578,6 +3579,7 @@ class _FavoritePickerSheetState extends State<_FavoritePickerSheet> {
               children: [
                 Expanded(
                   child: GlassButton.custom(
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                     style: GlassButtonStyle.clear,
                     height: 44,
                     onTap: () => Navigator.of(context).pop(),
@@ -3587,6 +3589,7 @@ class _FavoritePickerSheetState extends State<_FavoritePickerSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: GlassButton.custom(
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                     style: GlassButtonStyle.prominent,
                     height: 44,
                     onTap: _save,
@@ -3918,6 +3921,7 @@ class _DanmakuComposerSheetState extends State<_DanmakuComposerSheet> {
             children: [
               Expanded(
                 child: GlassButton.custom(
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                   style: GlassButtonStyle.clear,
                   height: 44,
                   onTap: () => Navigator.of(context).pop(),
@@ -3927,6 +3931,7 @@ class _DanmakuComposerSheetState extends State<_DanmakuComposerSheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: GlassButton.custom(
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                   style: GlassButtonStyle.prominent,
                   height: 44,
                   onTap: _submit,

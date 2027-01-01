@@ -117,17 +117,28 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     return GlassScaffold(
       background: _msgGradientBg(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('消息'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
           if (auth.isLoggedIn)
             GlassIconButton(
               icon: const Icon(CupertinoIcons.refresh),
+              style: GlassButtonStyle.clear,
+              settings: AppMetrics.clearGlassSettings(isDark),
               onPressed: () {
                 AuthStore.shared.refreshUnread();
                 _loadCurrentTab();
@@ -523,13 +534,18 @@ class _PrivateChatScreenState extends State<_PrivateChatScreen> {
       edgeFade: false,
       appBar: GlassAppBar(
         title: Text(widget.session.name),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
           GlassIconButton(
             icon: const Icon(CupertinoIcons.person),
+            style: GlassButtonStyle.clear,
+            settings: AppMetrics.clearGlassSettings(isDark),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => UserSpaceScreen(mid: widget.session.talkerId),
@@ -684,6 +700,7 @@ class _PrivateChatScreenState extends State<_PrivateChatScreen> {
                 ),
                 const SizedBox(width: 10),
                 GlassButton.custom(
+                  shape: AppMetrics.capsuleShape,
                   style: GlassButtonStyle.prominent,
                   height: 42,
                   onTap: _send,

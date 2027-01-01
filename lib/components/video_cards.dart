@@ -42,6 +42,9 @@ class VideoCover extends StatelessWidget {
     this.rank,
     this.isLive = false,
     this.progressFraction,
+    this.views,
+    this.danmakus,
+    this.showStatsOverlay = false,
     this.borderRadius = AppMetrics.mediaRadius,
   });
 
@@ -51,6 +54,9 @@ class VideoCover extends StatelessWidget {
   final int? rank;
   final bool isLive;
   final double? progressFraction;
+  final int? views;
+  final int? danmakus;
+  final bool showStatsOverlay;
   final double borderRadius;
 
   @override
@@ -59,6 +65,7 @@ class VideoCover extends StatelessWidget {
         ((duration != null && duration! > 0)
             ? Formatters.duration(duration!)
             : null);
+    final hasStats = showStatsOverlay && (views != null || danmakus != null);
 
     return AspectRatio(
       aspectRatio: 16 / 9,
@@ -113,7 +120,113 @@ class VideoCover extends StatelessWidget {
                 ),
               ),
             ),
-          if (badgeText != null && badgeText.isNotEmpty)
+          if (hasStats)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(borderRadius),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(7, 16, 7, 5),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.72),
+                      ],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.play_fill,
+                              size: 10.5,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 2.5),
+                            Flexible(
+                              child: Text(
+                                Formatters.count(views ?? 0),
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black54,
+                                      blurRadius: 3,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            const Icon(
+                              CupertinoIcons.captions_bubble,
+                              size: 10.5,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 2.5),
+                            Flexible(
+                              child: Text(
+                                Formatters.count(danmakus ?? 0),
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black54,
+                                      blurRadius: 3,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (badgeText != null && badgeText.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          badgeText,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                            shadows: [
+                              Shadow(
+                                color: Colors.black54,
+                                blurRadius: 3,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else if (badgeText != null && badgeText.isNotEmpty)
             Positioned(
               right: 6,
               bottom: 6,
@@ -173,6 +286,9 @@ class GridVideoCard extends StatelessWidget {
             coverUrl: card.coverUrl,
             duration: card.duration,
             rank: rank,
+            views: card.views,
+            danmakus: card.danmakus,
+            showStatsOverlay: true,
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -194,9 +310,7 @@ class GridVideoCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  card.views > 0
-                      ? '${card.ownerName} · ${Formatters.count(card.views)}次观看'
-                      : card.ownerName,
+                  card.ownerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11.5, color: metaColor),

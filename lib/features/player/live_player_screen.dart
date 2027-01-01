@@ -741,6 +741,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                   ),
                   const SizedBox(height: 12),
                   GlassButton.custom(
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                     style: GlassButtonStyle.clear,
                     height: 36,
                     onTap: _loadRoom,
@@ -772,6 +773,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
                     ),
                     const SizedBox(height: 12),
                     GlassButton.custom(
+                      shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                       style: GlassButtonStyle.prominent,
                       height: 36,
                       onTap: () =>
@@ -1066,6 +1068,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
           ),
           const SizedBox(width: 8),
           GlassButton.custom(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
             style: GlassButtonStyle.clear,
             height: 36,
             onTap: _likeRoom,
@@ -1100,6 +1103,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
           ),
           const SizedBox(width: 8),
           GlassButton.custom(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
             style: _isFollowing
                 ? GlassButtonStyle.clear
                 : GlassButtonStyle.prominent,
@@ -1156,6 +1160,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
             bottom: 12,
             right: 16,
             child: GlassButton.custom(
+              shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
               style: GlassButtonStyle.prominent,
               height: 34,
               onTap: () => _scrollToBottom(force: true),
@@ -1205,6 +1210,7 @@ class _LivePlayerScreenState extends State<LivePlayerScreen> {
           ),
           const SizedBox(width: 10),
           GlassButton.custom(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
             style: GlassButtonStyle.prominent,
             height: 42,
             onTap: _sendDanmaku,

@@ -105,6 +105,7 @@ class ErrorStateView extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               GlassButton.custom(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                 style: GlassButtonStyle.prominent,
                 onTap: onRetry!,
                 child: const Padding(
@@ -170,6 +171,7 @@ class EmptyStateView extends StatelessWidget {
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 18),
               GlassButton.custom(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                 style: GlassButtonStyle.prominent,
                 onTap: onAction!,
                 child: Padding(

@@ -688,6 +688,7 @@ class _LoggedOutHero extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           GlassButton.custom(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
             style: GlassButtonStyle.prominent,
             height: 44,
             width: 170,

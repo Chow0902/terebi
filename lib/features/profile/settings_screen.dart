@@ -299,6 +299,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         GlassButton.custom(
+                          shape: AppMetrics.capsuleShape,
                           style: GlassButtonStyle.clear,
                           height: 34,
                           onTap: runProbe,
@@ -414,6 +415,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 10),
                       GlassButton.custom(
+                        shape: AppMetrics.capsuleShape,
                         style: GlassButtonStyle.prominent,
                         height: 42,
                         onTap: () {
@@ -463,11 +465,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return GlassScaffold(
       background: _buildBackground(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('设置'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),

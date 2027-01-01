@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 class AppMetrics {
   AppMetrics._();
@@ -8,6 +9,61 @@ class AppMetrics {
   static const double mediaRadius = 12;
   static const double controlRadius = 12;
   static const double compactRadius = 10;
+
+  /// Canonical stadium capsule shape for wide/pill GlassButton.custom controls.
+  static const LiquidShape capsuleShape =
+      LiquidRoundedSuperellipse(borderRadius: 1000);
+
+  /// Translucent clear liquid glass settings that avoid the heavy milky frost
+  /// and glaring bevel rim produced by ios27Dark on flat dark backgrounds.
+  static LiquidGlassSettings clearGlassSettings(bool isDark) =>
+      LiquidGlassSettings(
+        glassColor: isDark
+            ? const Color(0x14FFFFFF)
+            : const Color(0x88FFFFFF),
+        blur: 12.0,
+        frost: 1.2,
+        frostOpacity: isDark ? 0.14 : 0.28,
+        frostClamp: 0.0,
+        thickness: 22.0,
+        refractiveIndex: 1.22,
+        saturation: 1.35,
+        lightIntensity: 0.0,
+        ambientStrength: 0.0,
+        fresnelStrength: 0.0,
+        chromaticAberration: 0.0,
+        edgeAbsorption: 0.02,
+        rimShade: isDark ? 0.22 : 0.10,
+        rimShadeEnds: 0.0,
+        rimLight: isDark ? 0.42 : 0.52,
+        bodyShade: isDark ? 0.04 : 0.0,
+        shadowElevation: 0.0,
+        sizeAdaptive: true,
+      );
+
+  /// Translucent accent-tinted liquid glass settings for primary pill actions.
+  static LiquidGlassSettings tintedGlassSettings(Color accent, bool isDark) =>
+      LiquidGlassSettings(
+        glassColor: accent.withValues(alpha: isDark ? 0.28 : 0.42),
+        blur: 12.0,
+        frost: 1.4,
+        frostOpacity: isDark ? 0.16 : 0.26,
+        frostClamp: 0.0,
+        thickness: 24.0,
+        refractiveIndex: 1.22,
+        saturation: 1.45,
+        lightIntensity: 0.0,
+        ambientStrength: 0.0,
+        fresnelStrength: 0.0,
+        chromaticAberration: 0.0,
+        edgeAbsorption: 0.02,
+        rimShade: isDark ? 0.22 : 0.10,
+        rimShadeEnds: 0.0,
+        rimLight: isDark ? 0.52 : 0.58,
+        bodyShade: isDark ? 0.04 : 0.0,
+        shadowElevation: 0.0,
+        sizeAdaptive: true,
+      );
 
   static const double pageMargin = 16;
   static const double regularPageMargin = 24;

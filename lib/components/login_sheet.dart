@@ -179,6 +179,7 @@ class _QrLoginBodyState extends State<_QrLoginBody> {
             children: [
               Expanded(
                 child: GlassButton.custom(
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                   style: GlassButtonStyle.clear,
                   height: 44,
                   onTap: () => Navigator.of(context).pop(false),
@@ -188,6 +189,7 @@ class _QrLoginBodyState extends State<_QrLoginBody> {
               const SizedBox(width: 12),
               Expanded(
                 child: GlassButton.custom(
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 1000),
                   style: GlassButtonStyle.prominent,
                   height: 44,
                   onTap: _loadQr,

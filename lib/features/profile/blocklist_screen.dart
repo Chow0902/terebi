@@ -145,7 +145,9 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                 children: [
                   Expanded(
                     child: GlassButton.custom(
+                      shape: AppMetrics.capsuleShape,
                       style: GlassButtonStyle.clear,
+                      settings: AppMetrics.clearGlassSettings(isDark),
                       height: 44,
                       onTap: () => Navigator.of(ctx).pop(),
                       child: const Text('取消'),
@@ -154,6 +156,7 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: GlassButton.custom(
+                      shape: AppMetrics.capsuleShape,
                       style: GlassButtonStyle.prominent,
                       height: 44,
                       onTap: () async {
@@ -257,22 +260,35 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
 
     return GlassScaffold(
       background: _buildBackground(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('黑名单与屏蔽'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
           if (_tab == 0 && auth.isLoggedIn)
             GlassIconButton(
               icon: const Icon(CupertinoIcons.person_badge_minus),
+              style: GlassButtonStyle.clear,
+              settings: AppMetrics.clearGlassSettings(isDark),
               onPressed: () => _showAddBlockByUidSheet(remoteBlock: true),
             ),
           if (_tab == 1)
             GlassIconButton(
               icon: const Icon(CupertinoIcons.add),
+              style: GlassButtonStyle.clear,
+              settings: AppMetrics.clearGlassSettings(isDark),
               onPressed: () => _showAddBlockByUidSheet(remoteBlock: false),
             ),
         ],
@@ -383,7 +399,9 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                   ),
                 ),
                 trailing: GlassButton.custom(
+                  shape: AppMetrics.capsuleShape,
                   style: GlassButtonStyle.clear,
+                  settings: AppMetrics.clearGlassSettings(isDark),
                   height: 32,
                   onTap: () => _unblock(u),
                   child: const Padding(
@@ -441,7 +459,9 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                 ),
               ),
               trailing: GlassButton.custom(
+                shape: AppMetrics.capsuleShape,
                 style: GlassButtonStyle.clear,
+                settings: AppMetrics.clearGlassSettings(isDark),
                 height: 32,
                 onTap: () => _confirmUnmute(a),
                 child: const Padding(
@@ -482,6 +502,7 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
             ),
             const SizedBox(width: 10),
             GlassButton.custom(
+              shape: AppMetrics.capsuleShape,
               style: GlassButtonStyle.prominent,
               height: 44,
               onTap: _addWord,

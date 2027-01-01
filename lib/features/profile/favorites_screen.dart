@@ -193,7 +193,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     children: [
                       Expanded(
                         child: GlassButton.custom(
+                          shape: AppMetrics.capsuleShape,
                           style: GlassButtonStyle.clear,
+                          settings: AppMetrics.clearGlassSettings(isDark),
                           height: 44,
                           onTap: () => Navigator.of(ctx).pop(),
                           child: const Text('取消'),
@@ -202,6 +204,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: GlassButton.custom(
+                          shape: AppMetrics.capsuleShape,
                           style: GlassButtonStyle.prominent,
                           height: 44,
                           onTap: () async {
@@ -334,18 +337,29 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
     return GlassScaffold(
       background: _profileGradientBg(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('我的收藏'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
           if (auth.isLoggedIn && _tab == 0)
             GlassIconButton(
               icon: const Icon(CupertinoIcons.add),
+              style: GlassButtonStyle.clear,
+              settings: AppMetrics.clearGlassSettings(isDark),
               onPressed: () => _showFolderEditor(),
             ),
         ],
@@ -619,24 +633,36 @@ class _FavoriteFolderDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final pad = AppMetrics.horizontalPadding(context);
     final topPad = MediaQuery.paddingOf(context).top + 68;
     final bottomPad = MediaQuery.paddingOf(context).bottom + 28;
 
     return GlassScaffold(
       background: _profileGradientBg(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: Text(widget.folder.title),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
           if (_videos.isNotEmpty)
             GlassIconButton(
               icon: const Icon(CupertinoIcons.play_fill),
+              style: GlassButtonStyle.clear,
+              settings: AppMetrics.clearGlassSettings(isDark),
               onPressed: () => _playAll(),
             ),
         ],
@@ -792,12 +818,21 @@ class _MyBangumiScreenState extends State<MyBangumiScreen> {
 
     return GlassScaffold(
       background: _profileGradientBg(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: const Text('我的追番'),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),

@@ -89,6 +89,7 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final doc = _doc;
     final appTitle = (doc != null && doc.title.trim().isNotEmpty)
         ? doc.title
@@ -96,16 +97,25 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
 
     return GlassScaffold(
       background: AppMetrics.buildBackground(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
         title: Text(
           appTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: GlassIconButton(
           icon: const Icon(CupertinoIcons.chevron_back),
+          style: GlassButtonStyle.clear,
+          settings: AppMetrics.clearGlassSettings(isDark),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),

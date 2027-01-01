@@ -285,7 +285,11 @@ class _BangumiDetailScreenState extends State<BangumiDetailScreen> {
                       children: [
                         if (detail.episodes.isNotEmpty)
                           GlassButton.custom(
+                            shape: AppMetrics.capsuleShape,
+                            surfaceStyle: GlassSurfaceStyle.glass,
                             style: GlassButtonStyle.prominent,
+                            tintColor: accent.withValues(alpha: isDark ? 0.56 : 0.78),
+                            settings: AppMetrics.tintedGlassSettings(accent, isDark),
                             height: 38,
                             onTap: () => _playEpisode(_initialPlayIndex()),
                             child: const Padding(
@@ -307,7 +311,10 @@ class _BangumiDetailScreenState extends State<BangumiDetailScreen> {
                             ),
                           ),
                         GlassButton.custom(
+                          shape: AppMetrics.capsuleShape,
+                          surfaceStyle: GlassSurfaceStyle.glass,
                           style: GlassButtonStyle.clear,
+                          settings: AppMetrics.clearGlassSettings(isDark),
                           height: 38,
                           tintColor: _isFollowed
                               ? accent.withValues(alpha: 0.25)
@@ -553,14 +560,23 @@ class _BangumiDetailScreenState extends State<BangumiDetailScreen> {
 
     return GlassScaffold(
       background: AppMetrics.buildBackground(context),
-      edgeFade: true,
+      backgroundColor:
+          isDark ? const Color(0xFF000000) : const Color(0xFFF6F7FC),
+      topEdgeFade: true,
+      bottomEdgeFade: false,
+      edgeStyle: GlassScrollEdgeStyle.blur,
+      topEdgeFadeExtent: 16.0,
+      maxSigma: 14.0,
       appBar: GlassAppBar(
+        surfaceStyle: GlassAppBarSurfaceStyle.transparent,
         scrollController: _scrollController,
         leading: Navigator.of(context).canPop()
             ? GlassButton.custom(
                 width: 36,
                 height: 36,
+                surfaceStyle: GlassSurfaceStyle.glass,
                 style: GlassButtonStyle.clear,
+                settings: AppMetrics.clearGlassSettings(isDark),
                 onTap: () => Navigator.of(context).maybePop(),
                 child: Icon(
                   CupertinoIcons.chevron_back,
